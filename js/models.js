@@ -121,22 +121,24 @@ function seat() {
   );
 }
 
-// Wing planform: root at the fuselage, tapered to the tip, with a thin profile and rounded leading edge.
+// Wing planform: wide constant-chord root section, tapering to a rounded tip, thin profile.
 function wing(side) {
   return () => {
     const root = -2.5 * side;
     const tip = 2.7 * side;
     const shape = new THREE.Shape();
     shape.moveTo(root, 0.95);
-    shape.quadraticCurveTo((root + tip) / 2, 0.8, tip, 0.5);
-    shape.lineTo(tip, -0.5);
-    shape.quadraticCurveTo((root + tip) / 2, -0.95, root, -0.95);
+    shape.lineTo(0.4 * side, 0.92);
+    shape.quadraticCurveTo(tip * 0.9, 0.8, tip, 0.35);
+    shape.quadraticCurveTo(tip + 0.12 * side, 0.0, tip, -0.35);
+    shape.quadraticCurveTo(tip * 0.9, -0.8, 0.4 * side, -0.92);
+    shape.lineTo(root, -0.95);
     shape.closePath();
     const g = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 });
     g.rotateX(-Math.PI / 2);
     g.translate(0, -0.04, 0);
     const wingMesh = mesh(g, std(PAINT, 0.5, 0.1));
-    // Pitot-free navigation light on the tip
+    // Navigation light on the tip
     const light = mesh(new THREE.SphereGeometry(0.06, 10, 10), std(side > 0 ? 0x33ff66 : 0xff3344, 0.3, 0, { emissive: side > 0 ? 0x33ff66 : 0xff3344, emissiveIntensity: 0.8 }), tip, 0.02, 0.0);
     return group(wingMesh, light);
   };
@@ -231,10 +233,18 @@ const BUILDERS = {
   wing_left: wing(-1),
   wing_right: wing(1),
 
-  stabilizer: () => group(
-    box(3.0, 0.06, 1.0, std(PAINT, 0.5)),
-    cyl(0.3, 0.3, 0.02, std(PAINT, 0.5), -1.5, 0, 0, 'x', 3),
-  ),
+  stabilizer: () => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-1.5, 0.5);
+    shape.lineTo(1.5, 0.5);
+    shape.lineTo(1.5, -0.5);
+    shape.lineTo(-1.5, -0.5);
+    shape.closePath();
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, -0.025, 0);
+    return group(mesh(g, std(PAINT, 0.5, 0.1)));
+  },
   fin: () => group(mesh(finGeometry(), std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide }))),
   rudder: () => group(box(0.06, 1.0, 0.5, std(PAINT, 0.5)), box(0.07, 0.08, 0.5, std(BLUE), 0, 0.45, 0)),
   elevators: () => group(
