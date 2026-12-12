@@ -356,8 +356,10 @@ function setMode(m) {
     camera.lookAt(0, 1.2, 0);
     flight.reset();
     seenWarnings = new Set();
-    $('modeTitle').textContent = 'Hangar';
-    $('flyPanel').style.display = 'none';
+    $('modeTitle').textContent = 'Hangar walkthrough';
+    $('toWalk').classList.add('active');
+    $('toFly').classList.remove('active');
+    $('flyPanel').classList.add('hidden');
     $('hintBar').style.display = 'block';
     $('crosshair').style.display = 'block';
   } else {
@@ -367,8 +369,10 @@ function setMode(m) {
     runway.visible = true;
     cameraMode = 'chase';
     seenWarnings = new Set();
-    $('modeTitle').textContent = 'Pre-flight & flight';
-    $('flyPanel').style.display = 'block';
+    $('modeTitle').textContent = 'Pre-flight and flight';
+    $('toFly').classList.add('active');
+    $('toWalk').classList.remove('active');
+    $('flyPanel').classList.remove('hidden');
     $('hintBar').style.display = 'none';
     $('crosshair').style.display = 'none';
     socketMarker.visible = false;
@@ -408,11 +412,12 @@ function renderBin() {
       const installed = asm.has(part.id);
       row.className = 'row ' + (installed ? 'done' : '');
       const name = document.createElement('span');
+      name.className = 'name';
       name.textContent = part.name;
       name.style.cursor = 'pointer';
       name.onclick = () => selectPart(part);
       const where = document.createElement('span');
-      where.className = 'small';
+      where.className = 'where';
       where.textContent = labelOf.get(part.id) ?? '';
       row.appendChild(name);
       row.appendChild(where);
@@ -420,6 +425,7 @@ function renderBin() {
     }
   }
   $('progress').textContent = `${asm.installed.size} / ${aircraft.parts.length} parts installed`;
+  $('progressFill').style.width = `${(asm.installed.size / aircraft.parts.length) * 100}%`;
 }
 
 function renderWB() {
@@ -616,6 +622,40 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// ---------- Main menu ----------
+function openMenu(open) {
+  $('menu').classList.toggle('hidden', !open);
+  if (open && lock.isLocked) lock.unlock();
+  $('menuContinue').disabled = !localStorage.getItem(SAVE_KEY);
+}
+$('menuBtn').onclick = () => openMenu(true);
+$('menuClose').onclick = () => openMenu(false);
+$('menuHelp').onclick = () => $('helpPanel').classList.toggle('hidden');
+$('menuNew').onclick = () => {
+  asm.installed.clear();
+  asm.fuelFraction = 1;
+  asm.occupied = { pilot: false, copilot: false };
+  flight.reset();
+  parkDolly();
+  held = null;
+  applyBuildToScene();
+  syncInputsFromAsm();
+  refreshAll();
+  saveAutomatic();
+  openMenu(false);
+  log('New build started. Every part is on the racks and the floor.', 'good');
+};
+$('menuContinue').onclick = () => {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (!raw) return;
+  asm.fromJSON(JSON.parse(raw));
+  applyBuildToScene();
+  syncInputsFromAsm();
+  refreshAll();
+  openMenu(false);
+  log('Saved build loaded.', 'good');
+};
+
 // ---------- Boot ----------
 const savedRaw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem('c172-build-v1');
 if (savedRaw) {
@@ -625,5 +665,6 @@ syncInputsFromAsm();
 applyBuildToScene();
 refreshAll();
 setMode('walk');
+openMenu(true);
 log('Welcome to the hangar. Parts are on the racks and the floor. Walk up, look at one, press E.');
 requestAnimationFrame(frame);
