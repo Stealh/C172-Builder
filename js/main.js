@@ -7,7 +7,7 @@ import { PointerLockControls } from 'three/addons/controls/PointerLockControls.j
 import { C172 } from './parts.js';
 import { Assembly } from './assembly.js';
 import { Flight } from './flight.js';
-import { buildPartModel } from './models.js';
+import { buildPartModel, loadAirframe } from './models.js';
 import { buildHangar } from './hangar.js';
 
 // ---------- Game state ----------
@@ -90,6 +90,7 @@ let held = null;            // partId the player is carrying
 const heavyOf = new Map();  // partId -> true if it needs a dolly to carry
 const floorPool = [...hangar.floorSpots];
 const rackPool = [...hangar.rackSpots];
+await loadAirframe();
 for (const part of aircraft.parts) {
   const model = buildPartModel(part);
   models.set(part.id, model);

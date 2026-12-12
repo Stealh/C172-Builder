@@ -90,6 +90,33 @@ const group = (...children) => {
   return g;
 };
 
+
+// ---------- X-Plane airframe ----------
+// The fuselage, wings, tailplane, fin and gear come from the X-Plane C172 OBJ8 model, converted
+// by tools/build_xplane_parts.py into per-part Float32 vertex files (x,y,z per vertex). Each file is
+// relative to its part's socket (`pos` in parts.js). Call loadAirframe() once before building parts.
+const XP = new Map();
+const XP_PARTS = ['fuselage', 'fin', 'wing_left', 'wing_right', 'stabilizer', 'gear_nose', 'gear_main'];
+
+export async function loadAirframe(base = 'assets/xplane/') {
+  await Promise.all(XP_PARTS.map(async name => {
+    try {
+      const res = await fetch(base + name + '.f32');
+      if (res.ok) XP.set(name, new Float32Array(await res.arrayBuffer()));
+    } catch (_) { /* missing asset: the part falls back to a small block */ }
+  }));
+}
+
+// One X-Plane part as a mesh with smooth normals. Falls back to a small block if the asset is missing.
+function xp(name, material) {
+  const arr = XP.get(name);
+  if (!arr) return group(box(0.3, 0.3, 0.3, material));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  g.computeVertexNormals();
+  return group(mesh(g, material));
+}
+
 // Round instrument face drawn to a canvas texture: ticks, numbers, label.
 function dialTexture(label) {
   const c = document.createElement('canvas');
@@ -146,104 +173,21 @@ function seat() {
   );
 }
 
-// Wing: wide root section, tapering to a rounded tip. Local origin is the wing's mounting point.
-function wing(side) {
-  return () => {
-    const root = -2.5 * side;
-    const tip = 2.7 * side;
-    const shape = new THREE.Shape();
-    shape.moveTo(root, 0.85);
-    shape.lineTo(0.4 * side, 0.82);
-    shape.quadraticCurveTo(tip * 0.9, 0.7, tip, 0.3);
-    shape.quadraticCurveTo(tip + 0.14 * side, 0.0, tip, -0.3);
-    shape.quadraticCurveTo(tip * 0.9, -0.7, 0.4 * side, -0.82);
-    shape.lineTo(root, -0.85);
-    shape.closePath();
-    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 });
-    g.rotateX(-Math.PI / 2);
-    g.translate(0, -0.04, 0);
-    const wingMesh = mesh(g, std(PAINT, 0.5, 0.1));
-    const lightColour = side > 0 ? 0x33ff66 : 0xff3344;
-    const light = mesh(new THREE.SphereGeometry(0.06, 10, 10), std(lightColour, 0.3, 0, { emissive: lightColour, emissiveIntensity: 0.8 }), tip, 0.02, 0);
-    return group(wingMesh, light);
-  };
-}
-
 // Fallback for anything without a detailed builder: a plain block.
 function fallback(part) {
   return group(mesh(new THREE.BoxGeometry(...part.size), std(part.color)));
 }
 
-// Streamlined wheel pod ("spat") around a wheel, as on the Skyhawk's main and nose gear.
-function spat(x, y, z, scale = 1) {
-  const g = new THREE.SphereGeometry(0.5, 20, 14);
-  const m = mesh(g, std(PAINT, 0.4, 0.15), x, y, z);
-  m.scale.set(0.55 * scale, 0.55 * scale, 1.1 * scale);
-  return m;
-}
-
 const BUILDERS = {
-  fuselage: () => {
-    // Body of revolution with a C172-style profile: deep cabin, rounded cowl, tapering tail cone.
-    const profile = [
-      [0.44, -4.0], [0.6, -3.6], [0.66, -3.0], [0.68, -2.2], [0.67, -1.2],
-      [0.64, -0.2], [0.58, 0.6], [0.48, 1.4], [0.36, 2.2], [0.25, 3.1], [0.13, 4.0],
-    ].map(([r, z]) => new THREE.Vector2(r, -z));
-    // Open top over the cabin so the cockpit and seats are visible. Lathe angle 0 is the top.
-    const gap = 1.5;
-    const bodyGeo = new THREE.LatheGeometry(profile, 48, gap / 2, Math.PI * 2 - gap);
-    bodyGeo.rotateX(-Math.PI / 2);
-    const body = mesh(bodyGeo, std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide }));
+  fuselage: () => xp('fuselage', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
 
-    const carpet = box(1.2, 0.03, 5.6, std(0x35404f, 0.95), 0, -0.4, -0.9);
-    const centreConsole = box(0.2, 0.28, 1.1, std(0x2a2c30, 0.7, 0.2), 0, -0.25, -0.9);
-    const firewall = box(1.4, 1.2, 0.05, std(0x6b6f76, 0.7, 0.4), 0, 0.0, -3.7);
-    const aftBulkhead = box(1.1, 0.9, 0.05, std(PAINT, 0.6), 0, 0.05, 1.9);
-    const rearSeats = [-0.5, 0.5].map(x => { const s = seat(); s.position.set(x, -0.5, 0.95); return s; });
+  wing_left: () => xp('wing_left', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
+  wing_right: () => xp('wing_right', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
 
-    const stripes = [1, -1].map(s => box(0.02, 0.12, 5.8, std(BLUE), 0.66 * s, -0.12, 0.2));
-    const sideWindows = [];
-    for (const z of [-2.6, -1.7, -0.8, 0.1, 1.0]) {
-      for (const s of [1, -1]) {
-        sideWindows.push(box(0.02, 0.36, 0.7, glass(), 0.645 * s, 0.22, z));
-        sideWindows.push(box(0.03, 0.4, 0.05, std(PAINT, 0.5), 0.66 * s, 0.22, z + 0.36));
-      }
-    }
-    const door = [
-      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.66, 0.6, -1.8),
-      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.66, -0.35, -1.8),
-      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.66, 0.13, -2.75),
-      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.66, 0.13, -0.85),
-    ];
-    const windshield = box(1.3, 0.6, 0.02, glass(), 0, 0.5, -2.5);
-    windshield.rotation.x = -0.6;
-    const frameBar = box(1.35, 0.05, 0.05, std(PAINT, 0.5), 0, 0.84, -2.45);
+  stabilizer: () => xp('stabilizer', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
 
-    return group(body, carpet, centreConsole, firewall, aftBulkhead,
-      ...rearSeats, ...stripes, ...sideWindows, ...door, windshield, frameBar);
-  },
+  fin: () => xp('fin', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
 
-  wing_left: wing(-1),
-  wing_right: wing(1),
-
-  stabilizer: () => {
-    // Flat tailplane with a slight taper toward the tips
-    const s = new THREE.Shape();
-    s.moveTo(-1.5, 0.5);
-    s.lineTo(1.5, 0.5);
-    s.lineTo(1.4, -0.5);
-    s.lineTo(-1.4, -0.5);
-    s.closePath();
-    const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false });
-    g.rotateX(-Math.PI / 2);
-    g.translate(0, -0.025, 0);
-    return group(mesh(g, std(PAINT, 0.5, 0.1)));
-  },
-
-  fin: () => {
-    // Swept fin: leading edge forward, tip rounded, trailing edge straight
-    return group(plateZY([[-0.5, -0.6], [-0.2, 0.25], [0.05, 0.6], [0.1, 0.72], [-0.35, 0.72], [-0.45, 0.4], [0.5, -0.6]], 0.06, std(PAINT, 0.5, 0.1)));
-  },
 
   rudder: () => group(
     plateZY([[-0.3, -0.5], [0.3, -0.5], [0.3, 0.5], [-0.25, 0.5]], 0.05, std(PAINT, 0.5, 0.1)),
@@ -349,19 +293,9 @@ const BUILDERS = {
     return group(cone);
   },
 
-  gear_nose: () => group(
-    tube([[0, 0.75, 0], [0, 0.1, -0.02], [0, -0.5, -0.02]], 0.04, std(STEEL, 0.4, 0.8)),
-    spat(0, -0.5, -3.6 + 2.8, 0.7),
-  ),
+  gear_nose: () => xp('gear_nose', std(0xb9bec5, 0.4, 0.5, { side: THREE.DoubleSide })),
 
-  gear_main: () => group(
-    tube([[-1.4, -0.5, 0], [-0.9, 0.0, 0], [-0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),
-    tube([[1.4, -0.5, 0], [0.9, 0.0, 0], [0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),
-    tube([[-0.5, 0.7, 0], [0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),
-    cyl(0.06, 0.06, 0.2, std(STEEL, 0.4, 0.8), -0.5, 0.7, 0, 'x', 10),
-    spat(-1.4, -0.5, 0),
-    spat(1.4, -0.5, 0),
-  ),
+  gear_main: () => xp('gear_main', std(0xb9bec5, 0.4, 0.5, { side: THREE.DoubleSide })),
 
   wheels: () => {
     const wheelAt = (x, z) => {
@@ -372,7 +306,7 @@ const BUILDERS = {
       const brake = cyl(0.11, 0.11, 0.04, std(0x333333), x + (x < 0 ? -0.1 : 0.1), 0, z, 'x', 20);
       return group(tire, hub, brake);
     };
-    return group(wheelAt(-1.4, 0), wheelAt(1.4, 0), wheelAt(0, -3.6));
+    return group(wheelAt(-1.4, 0), wheelAt(1.4, 0), wheelAt(0, -1.28));
   },
 
   fuel_tank_left: () => fuelTank(),
