@@ -99,7 +99,7 @@ export class Assembly {
       'fuselage', 'wing_left', 'wing_right', 'stabilizer', 'fin', 'rudder', 'elevators',
       'ailerons', 'wing_struts', 'gear_nose', 'gear_main', 'wheels', 'engine',
       'propeller', 'fuel_tank_left', 'fuel_tank_right', 'fuel_selector', 'fuel_lines',
-      'alternator', 'battery', 'seat_pilot', 'pitot_tube', 'static_port',
+      'alternator', 'battery', 'seat_pilot', 'cockpit_panel', 'control_yoke', 'throttle_console', 'rudder_pedals', 'pitot_tube', 'static_port',
     ];
     const missing = needed.filter(id => !this.installed.has(id)).map(id => this.byId.get(id).name);
     const problems = [];
