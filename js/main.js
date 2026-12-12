@@ -444,7 +444,7 @@ renderer.domElement.addEventListener('click', () => {
   const hits = ray.intersectObject(consoleModel, true);
   for (const hit of hits) {
     let node = hit.object;
-    while (node && node !== consoleModel && !['throttleLever', 'flapLever'].includes(node.name)) node = node.parent;
+    while (node && node !== consoleModel && !['throttleLever', 'mixtureLever'].includes(node.name)) node = node.parent;
     if (node?.name === 'throttleLever') {
       throttleSetting = Math.min(1, throttleSetting + 0.1);
       log(`Throttle set to ${Math.round(throttleSetting * 100)}%.`);
@@ -629,7 +629,7 @@ function readFlightControls() {
   return { pitch, roll, yaw, trim };
 }
 
-let throttleSetting = 0;
+let throttleSetting = 0;\n let mixtureSetting = 1;
 function updateThrottle(dt) {
   if (keys.has('shift')) throttleSetting = Math.min(1, throttleSetting + dt * 0.5);
   if (keys.has('control')) throttleSetting = Math.max(0, throttleSetting - dt * 0.5);
@@ -655,7 +655,7 @@ function frame(now) {
     updateThrottle(dt);
     const groundFt = world.heightAt(flight.px, flight.pz) / FT_M;
     const flightControls = readFlightControls();
-    const snap = flight.update(dt, { ...flightControls, throttle: throttleSetting }, flapsDown, groundFt);
+    const snap = flight.update(dt, { ...flightControls, throttle: throttleSetting * mixtureSetting }, flapsDown, groundFt);
 
     aircraftGroup.rotation.order = 'YXZ';
     aircraftGroup.position.set(snap.px, AIRCRAFT_Y + snap.msl * FT_M, snap.pz);
