@@ -354,6 +354,9 @@ function moveWalk(dt) {
 // ---------- Modes ----------
 let mode = 'walk';
 let cameraMode = 'chase';
+let orbitYaw = Math.PI / 4;
+let orbitPitch = 0.22;
+const orbitRadius = 12;
 let flapsDown = false;
 let seenWarnings = new Set();
 
@@ -363,7 +366,7 @@ function setCameraMode(next) {
     button.classList.toggle('active', button.dataset.camera === cameraMode);
   });
 }
-$('centerLook').onclick = () => { look.yaw = 0; look.pitch = 0; };
+$('centerLook').onclick = () => { look.yaw = 0; look.pitch = 0; orbitYaw = Math.PI / 4; orbitPitch = 0.22; };
 document.querySelectorAll('[data-camera]').forEach(button => {
   button.onclick = () => setCameraMode(button.dataset.camera);
 });
@@ -430,8 +433,13 @@ renderer.domElement.addEventListener('click', () => {
 });
 document.addEventListener('mousemove', e => {
   if (mode !== 'fly' || document.pointerLockElement !== renderer.domElement) return;
-  look.yaw -= e.movementX * 0.0025;
-  look.pitch = THREE.MathUtils.clamp(look.pitch - e.movementY * 0.0025, -1.52, 1.52);
+  if (cameraMode === 'orbit') {
+    orbitYaw -= e.movementX * 0.004;
+    orbitPitch = THREE.MathUtils.clamp(orbitPitch - e.movementY * 0.004, -1.35, 1.35);
+  } else {
+    look.yaw -= e.movementX * 0.0025;
+    look.pitch = THREE.MathUtils.clamp(look.pitch - e.movementY * 0.0025, -1.52, 1.52);
+  }
 });
 
 // ---------- Parts list and weight & balance panels ----------
@@ -643,10 +651,15 @@ function frame(now) {
       camera.position.copy(pos);
       camera.lookAt(pos.clone().add(fwd));
     } else {
-      camera.position.set(aircraftGroup.position.x + 12, aircraftGroup.position.y + 4, aircraftGroup.position.z + 12);
+      const horizontalRadius = orbitRadius * Math.cos(orbitPitch);
+      camera.position.set(
+        aircraftGroup.position.x + Math.sin(orbitYaw) * horizontalRadius,
+        aircraftGroup.position.y + Math.sin(orbitPitch) * orbitRadius,
+        aircraftGroup.position.z + Math.cos(orbitYaw) * horizontalRadius,
+      );
       camera.lookAt(aircraftGroup.position);
     }
-    if (look.yaw || look.pitch) {
+    if (cameraMode !== 'orbit' && (look.yaw || look.pitch)) {
       camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, 'YXZ')));
     }
 
