@@ -358,9 +358,26 @@ const BUILDERS = {
   ),
 
   cockpit_panel: () => {
-    const panel = group(box(1.48, 0.56, 0.13, std(0x34383d, 0.72, 0.32)));
+    // Compact rounded instrument binnacle with softened edges.
+    const shape = new THREE.Shape();
+    const w = 1.48, h = 0.56, r = 0.10;
+    shape.moveTo(-w / 2 + r, -h / 2);
+    shape.lineTo(w / 2 - r, -h / 2);
+    shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+    shape.lineTo(w / 2, h / 2 - r);
+    shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+    shape.lineTo(-w / 2 + r, h / 2);
+    shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
+    shape.lineTo(-w / 2, -h / 2 + r);
+    shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+    const panelGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 0.13, bevelEnabled: true, bevelSegments: 3,
+      steps: 1, bevelSize: 0.025, bevelThickness: 0.02,
+    });
+    panelGeo.translate(0, 0, -0.065);
+    const panel = group(new THREE.Mesh(panelGeo, std(0x34383d, 0.72, 0.32)));
     panel.name = 'cockpitPanel';
-    panel.scale.setScalar(0.42);
+    panel.scale.setScalar(0.24);
     const dial = (x, y, name) => {
       const g = group(); g.position.set(x, y, 0.078);
       g.add(cyl(0.092, 0.092, 0.018, std(0x101820, 0.38, 0.35), 0, 0, 0, 'z', 28));
@@ -384,7 +401,7 @@ const BUILDERS = {
     pivot.add(box(0.045, 0.09, 0.045, std(0x202326), 0.145, -0.09, 0));
     pivot.add(cyl(0.055, 0.055, 0.055, std(0x3e444a), 0, 0, 0, 'z', 16));
     pivot.add(rod([0, -0.02, 0], [0, -0.32, -0.12], 0.035, std(0x555b61, 0.4, 0.65)));
-    pivot.position.set(0, 0.12, 0.02); pivot.scale.setScalar(0.52); root.add(pivot); return root;
+    pivot.position.set(0, 0.12, 0.02); pivot.scale.setScalar(0.82); root.add(pivot); return root;
   },
   throttle_console: () => {
     // Compact centre pedestal with two C172 push-pull engine controls.
@@ -393,7 +410,7 @@ const BUILDERS = {
       const control = group(); control.name = name;
       control.add(rod([0, 0, 0], [0, 0.015, 0.17], 0.012, std(0xb8bec4, 0.35, 0.75)));
       control.add(cyl(0.035, 0.035, 0.045, std(colour), 0, 0.015, 0.19, 'z', 16));
-      control.position.set(x, 0.025, -0.035);
+      control.position.set(x, 0.025, 0.12);
       root.add(control);
     };
     makeControl('throttleLever', -0.055, 0x202326);
