@@ -132,10 +132,10 @@ function wing(side) {
     shape.lineTo(tip, -0.5);
     shape.quadraticCurveTo((root + tip) / 2, -0.95, root, -0.95);
     shape.closePath();
-    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 });
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 });
     g.rotateX(-Math.PI / 2);
-    g.translate(0, -0.07, 0);
-    const wingMesh = mesh(g, std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide }));
+    g.translate(0, -0.04, 0);
+    const wingMesh = mesh(g, std(PAINT, 0.5, 0.1));
     // Pitot-free navigation light on the tip
     const light = mesh(new THREE.SphereGeometry(0.06, 10, 10), std(side > 0 ? 0x33ff66 : 0xff3344, 0.3, 0, { emissive: side > 0 ? 0x33ff66 : 0xff3344, emissiveIntensity: 0.8 }), tip, 0.02, 0.0);
     return group(wingMesh, light);
