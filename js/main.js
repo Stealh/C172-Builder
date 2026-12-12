@@ -395,6 +395,7 @@ function setMode(m) {
     $('cameraBar').classList.add('hidden');
     $('lookHint').classList.add('hidden');
     $('flightInstruments').classList.add('hidden');
+    $('flightInstruments').classList.add('hidden');
     $('crosshair').style.display = 'block';
   } else {
     if (held) dropHeld();
@@ -406,6 +407,7 @@ function setMode(m) {
     setCameraMode('chase');
     $('cameraBar').classList.remove('hidden');
     $('lookHint').classList.remove('hidden');
+    $('flightInstruments').classList.remove('hidden');
     $('flightInstruments').classList.remove('hidden');
     seenWarnings = new Set();
     $('modeTitle').textContent = 'Pre-flight and flight';
@@ -664,6 +666,18 @@ function frame(now) {
     if (cameraMode !== 'orbit' && (look.yaw || look.pitch)) {
       camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, 'YXZ')));
     }
+
+    $('iasValue').textContent = snap.speed.toFixed(0);
+    $('iasSub').textContent = `STALL ${flight.stallSpeed(flapsDown).toFixed(0)} KT`;
+    $('altValue').textContent = Math.round(snap.altitude).toLocaleString('en-US');
+    $('altSub').textContent = `${Math.round(snap.msl).toLocaleString('en-US')} FT MSL`;
+    $('vsValue').textContent = `${snap.vs >= 0 ? '+' : ''}${Math.round(snap.vs).toLocaleString('en-US')}`;
+    $('hdgValue').textContent = String(Math.round(snap.heading + 360) % 360).padStart(3, '0');
+    $('pitchValue').textContent = `${snap.pitch >= 0 ? '+' : ''}${snap.pitch.toFixed(1)}°`;
+    $('bankValue').textContent = `${snap.roll >= 0 ? '+' : ''}${snap.roll.toFixed(1)}°`;
+    $('horizonPlane').style.transform = `rotate(${-snap.roll}deg) translateY(${THREE.MathUtils.clamp(snap.pitch * 2.2, -28, 28)}px)`;
+    $('throttleValue').textContent = `${Math.round(throttleSetting * 100)}%`;
+    $('fuelValue').textContent = `${Math.round(snap.fuel)} LB`;
 
     $('iasValue').textContent = snap.speed.toFixed(0);
     $('iasSub').textContent = `STALL ${flight.stallSpeed(flapsDown).toFixed(0)} KT`;
