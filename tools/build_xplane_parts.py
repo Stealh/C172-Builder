@@ -81,11 +81,21 @@ pos = {}
 for name, (tris, use_centroid) in parts.items():
     p = tuple(round(v, 2) for v in centroid(tris)) if use_centroid else (0.0, 0.0, 0.0)
     pos[name] = p
-    flat = []
+    # Indexed binary: uint32 vertex count, uint32 index count, float32 xyz per unique vertex, uint32 indices.
+    verts, index_of, indices = [], {}, []
     for tri in tris:
         for (x, y, z) in tri:
-            flat += [x - p[0], y - p[1], z - p[2]]
-    with open(os.path.join(OUT, name + '.f32'), 'wb') as f:
+            key = (round(x - p[0], 5), round(y - p[1], 5), round(z - p[2], 5))
+            i = index_of.get(key)
+            if i is None:
+                i = len(verts)
+                index_of[key] = i
+                verts.append(key)
+            indices.append(i)
+    flat = [c for v in verts for c in v]
+    with open(os.path.join(OUT, name + '.bin'), 'wb') as f:
+        f.write(struct.pack('<II', len(verts), len(indices)))
         f.write(struct.pack('<%df' % len(flat), *flat))
-    print(name, len(tris), 'tris, pos', p)
+        f.write(struct.pack('<%dI' % len(indices), *indices))
+    print(name, len(tris), 'tris,', len(verts), 'verts, pos', p)
 print(json.dumps(pos))

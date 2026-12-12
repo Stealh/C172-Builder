@@ -86,6 +86,20 @@ const group = (...children) => {
 
 
 // ---------- X-Plane airframe ----------
+// Binary layout (see tools/build_xplane_parts.py): uint32 vertex count, uint32 index count,
+// float32 xyz per unique vertex, uint32 indices. Returned as one BufferGeometry, expanded to
+// per-triangle vertices so the shading stays flat, as in the original OBJ.
+function parseIndexed(buf) {
+  const view = new DataView(buf);
+  const nv = view.getUint32(0, true);
+  const ni = view.getUint32(4, true);
+  const positions = new Float32Array(buf, 8, nv * 3);
+  const indices = new Uint32Array(buf, 8 + nv * 12, ni);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  g.setIndex(new THREE.BufferAttribute(indices, 1));
+  return g.toNonIndexed();
+}
 // The fuselage, wings, tailplane, fin and gear come from the X-Plane C172 OBJ8 model, converted
 // by tools/build_xplane_parts.py into per-part Float32 vertex files (x,y,z per vertex). Each file is
 // relative to its part's socket (`pos` in parts.js). Call loadAirframe() once before building parts.
@@ -96,18 +110,16 @@ const XP_PARTS = ['fuselage', 'fin', 'wing_left', 'wing_right', 'stabilizer', 'g
 export async function loadAirframe(base = 'assets/xplane/') {
   await Promise.all(XP_PARTS.map(async name => {
     try {
-      const res = await fetch(base + name + '.f32');
-      if (res.ok) XP.set(name, new Float32Array(await res.arrayBuffer()));
+      const res = await fetch(base + name + '.bin');
+      if (res.ok) XP.set(name, parseIndexed(await res.arrayBuffer()));
     } catch (_) { /* missing asset: the part falls back to a small block */ }
   }));
 }
 
 // One X-Plane part as a mesh with smooth normals. Falls back to a small block if the asset is missing.
 function xp(name, material) {
-  const arr = XP.get(name);
-  if (!arr) return group(box(0.3, 0.3, 0.3, material));
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  const g = XP.get(name);
+  if (!g) return group(box(0.3, 0.3, 0.3, material));
   g.computeVertexNormals();
   return group(mesh(g, material));
 }
