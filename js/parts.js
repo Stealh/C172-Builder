@@ -50,11 +50,11 @@ export const C172 = {
 
     // ---------- Powerplant ----------
     { id: 'engine_mount', name: 'Engine mount', cat: 'Powerplant', weight: 15, arm: -3,
-      requires: ['fuselage'], pos: [0, -1.15, -3.6], size: [1.2, 1.2, 0.2], color: 0x666666,
-      desc: 'Bolts the engine to the firewall. Must be in place before the engine.' },
+      requires: [], pos: [0, -1.15, -3.6], size: [1.2, 1.2, 0.2], color: 0x666666,
+      desc: 'Bolts the engine to the firewall. Install this before fitting the engine.' },
     { id: 'engine', name: 'Lycoming O-320 engine (four cylinders)', cat: 'Powerplant', weight: 240, arm: -15,
       requires: ['engine_mount'], pos: [0, -1.05, -3.45], size: [0.9, 0.9, 1.4], cyl: true, color: 0x8a8f99,
-      desc: 'Horizontally opposed four-cylinder engine. Needs fuel, oil, ignition and air to run.' },
+      desc: 'Horizontally opposed four-cylinder engine. Install the engine mount first; it does not require other parts.' },
     { id: 'oil_system', name: 'Oil sump, filter and lines', cat: 'Powerplant', weight: 10, arm: -12,
       requires: ['engine'], pos: [0, -1.85, -4.0], size: [0.6, 0.3, 0.6], color: 0x3a3a3a,
       desc: 'Without oil the engine will not start or will seize quickly.' },
