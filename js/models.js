@@ -258,7 +258,7 @@ const BUILDERS = {
     const geo = new THREE.LatheGeometry(profile, 48);
     geo.rotateX(-Math.PI / 2);
     const cone = new THREE.Mesh(geo, std(PAINT, 0.38, 0.22));
-    cone.scale.setScalar(0.85);
+    cone.scale.setScalar(0.80);
     cone.castShadow = true;
     cone.receiveShadow = true;
     return group(cone);
