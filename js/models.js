@@ -360,7 +360,7 @@ const BUILDERS = {
   cockpit_panel: () => {
     // Compact rounded instrument binnacle with softened edges.
     const shape = new THREE.Shape();
-    const w = 1.48, h = 0.56, r = 0.10;
+    const w = 1.18, h = 0.52, r = 0.11;
     shape.moveTo(-w / 2 + r, -h / 2);
     shape.lineTo(w / 2 - r, -h / 2);
     shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
@@ -387,21 +387,42 @@ const BUILDERS = {
       const needle = box(0.006, 0.056, 0.006, std(0xc7352d, 0.4, 0.2)); needle.position.set(0, 0.027, 0.02); needle.name = 'needle_' + name; g.add(needle);
       g.add(cyl(0.012, 0.012, 0.009, std(0x25292e), 0, 0, 0.022, 'z', 12)); panel.add(g);
     };
-    dial(-0.49, 0.13, 'airspeed'); dial(-0.17, 0.13, 'attitude'); dial(0.17, 0.13, 'altitude'); dial(0.49, 0.13, 'verticalSpeed');
-    dial(-0.33, -0.17, 'heading'); dial(0.0, -0.17, 'turn'); dial(0.33, -0.17, 'engine');
+    dial(-0.38, 0.12, 'airspeed'); dial(-0.13, 0.12, 'attitude'); dial(0.13, 0.12, 'altitude'); dial(0.38, 0.12, 'verticalSpeed');
+    dial(-0.25, -0.15, 'heading'); dial(0.0, -0.15, 'turn'); dial(0.25, -0.15, 'engine');
     return panel;
   },
   control_yoke: () => {
-    const root = group(); const pivot = group(); pivot.name = 'yokePivot';
-    // Cessna-style single-horn U-shaped control wheel with a broad lower crossbar.
-    pivot.add(new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 10, 36, Math.PI * 1.65), std(0x202326, 0.48, 0.35)));
-    const grip = box(0.30, 0.035, 0.045, std(0x202326), 0, -0.13, 0);
-    pivot.add(grip);
-    pivot.add(box(0.045, 0.09, 0.045, std(0x202326), -0.145, -0.09, 0));
-    pivot.add(box(0.045, 0.09, 0.045, std(0x202326), 0.145, -0.09, 0));
-    pivot.add(cyl(0.055, 0.055, 0.055, std(0x3e444a), 0, 0, 0, 'z', 16));
-    pivot.add(rod([0, -0.02, 0], [0, -0.32, -0.12], 0.035, std(0x555b61, 0.4, 0.65)));
-    pivot.position.set(0, 0.12, 0.02); pivot.scale.setScalar(0.82); root.add(pivot); return root;
+    const root = group();
+    const columnMat = std(0x626970, 0.42, 0.68);
+    const yokeMat = std(0x202326, 0.5, 0.18);
+    // The column visibly runs forward/up to a mounting socket on the underside of the panel.
+    root.add(rod([0, 0.08, -0.34], [0, 0.10, -0.27], 0.052, std(0x34383d, 0.65, 0.25)));
+    root.add(cyl(0.065, 0.065, 0.035, std(0x181b1e, 0.55, 0.35), 0, 0.095, -0.27, 'z', 20));
+    root.add(rod([0, 0.085, -0.25], [0, 0.035, -0.035], 0.027, columnMat));
+    root.add(rod([0, 0.035, -0.035], [0, -0.035, 0.025], 0.032, columnMat));
+    const pivot = group(); pivot.name = 'yokePivot';
+    // Cessna 172 control wheel: broad horizontal centre bar, swept-up handgrips,
+    // and a short central bridge. This is an open control yoke, not a circular wheel.
+    const path = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.25, 0.10, 0),
+      new THREE.Vector3(-0.23, 0.015, 0),
+      new THREE.Vector3(-0.16, -0.015, 0),
+      new THREE.Vector3(0, -0.025, 0),
+      new THREE.Vector3(0.16, -0.015, 0),
+      new THREE.Vector3(0.23, 0.015, 0),
+      new THREE.Vector3(0.25, 0.10, 0),
+    ]);
+    pivot.add(new THREE.Mesh(new THREE.TubeGeometry(path, 32, 0.024, 10, false), yokeMat));
+    pivot.add(rod([-0.25, 0.10, 0], [-0.29, 0.18, 0.015], 0.027, yokeMat));
+    pivot.add(rod([0.25, 0.10, 0], [0.29, 0.18, 0.015], 0.027, yokeMat));
+    pivot.add(rod([-0.29, 0.18, 0.015], [-0.29, 0.27, 0.015], 0.032, std(0x17191b, 0.88, 0.02)));
+    pivot.add(rod([0.29, 0.18, 0.015], [0.29, 0.27, 0.015], 0.032, std(0x17191b, 0.88, 0.02)));
+    pivot.add(box(0.105, 0.075, 0.055, std(0x343a40, 0.5, 0.5), 0, -0.005, -0.006));
+    pivot.add(box(0.055, 0.035, 0.035, std(0xb7bdc3, 0.35, 0.7), 0, -0.005, 0.026));
+    pivot.position.set(0, -0.015, 0.025);
+    pivot.scale.setScalar(0.82);
+    root.add(pivot);
+    return root;
   },
   throttle_console: () => {
     // Compact centre pedestal with two C172 push-pull engine controls.
