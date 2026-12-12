@@ -243,8 +243,8 @@ const BUILDERS = {
   // then the profile tapers smoothly forward along -z to a rounded point.
   spinner: () => {
     const profile = [
-      [0.255, 0.0], [0.255, 0.025], [0.245, 0.055], [0.225, 0.09],
-      [0.19, 0.15], [0.145, 0.22], [0.095, 0.30], [0.045, 0.37], [0.012, 0.415], [0, 0.425],
+      [0.305, 0.0], [0.305, 0.025], [0.295, 0.055], [0.27, 0.10],
+      [0.23, 0.17], [0.18, 0.245], [0.12, 0.325], [0.06, 0.395], [0.015, 0.445], [0, 0.455],
     ].map(([r, h]) => new THREE.Vector2(r, h));
     const geo = new THREE.LatheGeometry(profile, 48);
     geo.rotateX(-Math.PI / 2);
