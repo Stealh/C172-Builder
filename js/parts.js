@@ -53,7 +53,7 @@ export const C172 = {
       requires: ['fuselage'], pos: [0, -1.15, -3.6], size: [1.2, 1.2, 0.2], color: 0x666666,
       desc: 'Bolts the engine to the firewall. Must be in place before the engine.' },
     { id: 'engine', name: 'Lycoming O-320 engine (four cylinders)', cat: 'Powerplant', weight: 240, arm: -15,
-      requires: ['engine_mount'], pos: [0, -0.85, -3.45], size: [0.9, 0.9, 1.4], cyl: true, color: 0x8a8f99,
+      requires: ['engine_mount'], pos: [0, -0.98, -3.45], size: [0.9, 0.9, 1.4], cyl: true, color: 0x8a8f99,
       desc: 'Horizontally opposed four-cylinder engine. Needs fuel, oil, ignition and air to run.' },
     { id: 'oil_system', name: 'Oil sump, filter and lines', cat: 'Powerplant', weight: 10, arm: -12,
       requires: ['engine'], pos: [0, -1.85, -4.0], size: [0.6, 0.3, 0.6], color: 0x3a3a3a,
@@ -119,7 +119,7 @@ export const C172 = {
 
     // ---------- Avionics and other ----------
     { id: 'pitot_tube', name: 'Pitot tube', cat: 'Other', weight: 1, arm: 95,
-      requires: ['wing_left'], pos: [-3.0, 0.6, -1.4], size: [0.05, 0.05, 0.5], cyl: true, color: 0xcccccc,
+      requires: ['wing_left'], pos: [-3.0, -0.68, -1.4], size: [0.05, 0.05, 0.5], cyl: true, color: 0xcccccc,
       desc: 'Air pressure sensor for airspeed. Mounted on the wing.' },
     { id: 'static_port', name: 'Static port', cat: 'Other', weight: 1, arm: 75,
       requires: ['fuselage'], pos: [0.8, 0.2, 0.5], size: [0.08, 0.08, 0.08], color: 0xcccccc,
