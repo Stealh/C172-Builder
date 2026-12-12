@@ -198,7 +198,26 @@
       .horizon-window { width:66px; height:48px; }
       .attitude-readout { font-size:8px; }
     }
-\n    .hidden { display: none !important; }
+\n    /* Compact live flight instrument panel */
+    #flightInstruments { position:fixed; z-index:7; left:50%; bottom:166px; transform:translateX(-50%); display:flex; align-items:stretch; gap:7px; padding:8px; width:max-content; max-width:calc(100vw - 640px); border:1px solid rgba(142,190,228,.28); border-radius:14px; background:rgba(5,12,20,.88); box-shadow:0 12px 36px rgba(0,0,0,.42); backdrop-filter:blur(14px); }
+    #flightInstruments.hidden { display:none; }
+    .instrument { min-width:105px; padding:8px 10px 7px; border:1px solid rgba(142,190,228,.16); border-radius:9px; background:linear-gradient(180deg,rgba(31,49,66,.72),rgba(10,19,29,.82)); text-align:center; }
+    .instrument-label { color:#91abc2; font-size:9px; font-weight:800; letter-spacing:.14em; white-space:nowrap; }
+    .instrument-value { display:flex; align-items:baseline; justify-content:center; gap:4px; margin:5px 0 2px; color:#f1f7fc; font:700 27px/1 ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+    .instrument-value small { color:#9cb4c9; font-size:10px; font-weight:700; }
+    .instrument-sub { color:#7f9bb2; font:9px ui-monospace,monospace; white-space:nowrap; }
+    .attitude-instrument { min-width:112px; }
+    .horizon-window { position:relative; width:86px; height:62px; margin:5px auto 3px; overflow:hidden; border:2px solid #a9bdce; border-radius:7px; background:#25384b; }
+    .horizon-plane { position:absolute; inset:-45%; background:linear-gradient(to bottom,#4b9bc9 0 50%,#9a7046 50% 100%); transform-origin:center; }
+    .horizon-aircraft { position:absolute; top:50%; left:50%; width:58px; height:2px; transform:translate(-50%,-50%); display:flex; align-items:center; justify-content:space-between; }
+    .horizon-aircraft span { width:21px; height:3px; border-radius:2px; background:#ffe08a; }
+    .horizon-aircraft i { width:8px; height:8px; border:2px solid #ffe08a; border-radius:50%; background:transparent; }
+    .attitude-readout { display:flex; justify-content:space-around; color:#d5e5f2; font:9px ui-monospace,monospace; }
+    .compact-instrument { min-width:76px; }
+    .compact-instrument .instrument-value { font-size:20px; }
+    @media(max-width:1100px) { #flightInstruments { max-width:calc(100vw - 24px); bottom:166px; gap:4px; } .instrument { min-width:85px; padding:7px 6px; } .instrument-value { font-size:22px; } .attitude-instrument { min-width:100px; } .compact-instrument { display:none; } }
+    @media(max-width:650px) { #flightInstruments { bottom:104px; width:calc(100vw - 12px); justify-content:center; gap:3px; padding:5px; } .instrument { min-width:0; flex:1; padding:6px 3px; } .instrument-label { font-size:7px; letter-spacing:.06em; } .instrument-value { font-size:17px; } .instrument-value small { font-size:8px; } .instrument-sub { font-size:7px; } .attitude-instrument { min-width:78px; } .horizon-window { width:66px; height:48px; } .attitude-readout { font-size:8px; } }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -223,6 +242,18 @@
     <button class="btn small" id="centerLook" title="Centre camera (H)">Centre</button>
   </div>
   <div id="lookHint" class="hidden">Click and move mouse to look all around · Esc releases mouse</div>
+  <section id="flightInstruments" class="hidden" aria-label="Flight instruments">
+    <div class="instrument attitude-instrument"><div class="instrument-label">ATTITUDE</div>
+      <div class="horizon-window"><div id="horizonPlane" class="horizon-plane"></div>
+        <div class="horizon-aircraft"><span></span><i></i><span></span></div></div>
+      <div class="attitude-readout"><span id="pitchValue">+0.0°</span><span id="bankValue">+0.0°</span></div>
+    </div>
+    <div class="instrument"><div class="instrument-label">AIRSPEED</div><div class="instrument-value"><span id="iasValue">0</span><small>KT</small></div><div class="instrument-sub" id="iasSub">STALL 0 KT</div></div>
+    <div class="instrument"><div class="instrument-label">ALTITUDE</div><div class="instrument-value"><span id="altValue">0</span><small>FT</small></div><div class="instrument-sub" id="altSub">0 FT MSL</div></div>
+    <div class="instrument"><div class="instrument-label">VERTICAL SPEED</div><div class="instrument-value"><span id="vsValue">+0</span><small>FPM</small></div><div class="instrument-sub">CLIMB / DESCENT</div></div>
+    <div class="instrument"><div class="instrument-label">HEADING</div><div class="instrument-value"><span id="hdgValue">000</span><small>°</small></div><div class="instrument-sub">MAGNETIC</div></div>
+    <div class="instrument compact-instrument"><div class="instrument-label">POWER</div><div class="instrument-value"><span id="throttleValue">0%</span></div><div class="instrument-sub" id="fuelValue">0 LB</div></div>
+  </section>
   <section id="flightInstruments" class="hidden" aria-label="Flight instruments">
     <div class="instrument attitude-instrument">
       <div class="instrument-label">ATTITUDE</div>
