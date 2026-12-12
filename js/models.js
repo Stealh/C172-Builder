@@ -360,6 +360,7 @@ const BUILDERS = {
   cockpit_panel: () => {
     const panel = group(box(1.48, 0.56, 0.13, std(0x34383d, 0.72, 0.32)));
     panel.name = 'cockpitPanel';
+    panel.scale.setScalar(0.72);
     const dial = (x, y, name) => {
       const g = group(); g.position.set(x, y, 0.078);
       g.add(cyl(0.092, 0.092, 0.018, std(0x101820, 0.38, 0.35), 0, 0, 0, 'z', 28));
@@ -378,12 +379,12 @@ const BUILDERS = {
     pivot.add(new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.025, 10, 36), std(0x202326, 0.48, 0.35)));
     pivot.add(cyl(0.055, 0.055, 0.055, std(0x3e444a), 0, 0, 0, 'z', 16));
     pivot.add(rod([0, -0.02, 0], [0, -0.32, -0.12], 0.035, std(0x555b61, 0.4, 0.65)));
-    pivot.position.set(0, 0.12, 0.02); root.add(pivot); return root;
+    pivot.position.set(0, 0.12, 0.02); pivot.scale.setScalar(0.68); root.add(pivot); return root;
   },
   throttle_console: () => {
     const root = group(box(0.36, 0.12, 0.46, std(0x25282b), 0, 0, 0));
     const throttle = group(); throttle.name = 'throttleLever'; throttle.add(rod([0, 0.02, 0], [0, 0.27, -0.04], 0.018, std(0xb8bec4, 0.35, 0.75))); throttle.add(cyl(0.045, 0.045, 0.07, std(0x202326), 0, 0.29, -0.04, 'y', 16)); throttle.position.set(-0.07, 0.06, -0.04); root.add(throttle);
-    const flap = group(); flap.name = 'flapLever'; flap.add(rod([0, 0.02, 0], [0, 0.2, 0.02], 0.014, std(0xb8bec4, 0.35, 0.75))); flap.add(cyl(0.027, 0.027, 0.05, std(0xc43b31), 0, 0.21, 0.02, 'y', 12)); flap.position.set(0.09, 0.06, 0.08); root.add(flap); return root;
+    const flap = group(); flap.name = 'flapLever'; flap.add(rod([0, 0.02, 0], [0, 0.2, 0.02], 0.014, std(0xb8bec4, 0.35, 0.75))); flap.add(cyl(0.027, 0.027, 0.05, std(0xc43b31), 0, 0.21, 0.02, 'y', 12)); flap.position.set(0.09, 0.06, 0.08); root.add(flap); root.scale.setScalar(0.72); return root;
   },
   rudder_pedals: () => {
     const root = group(); root.add(rod([-0.25, 0.02, 0.05], [0.25, 0.02, 0.05], 0.018, std(0x777d83, 0.4, 0.7)));
