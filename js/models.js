@@ -104,18 +104,18 @@ function gauge(label, needleDeg) {
   return group(housing, ring, face, pivot);
 }
 
-// Seat with a headrest, armrests, cushions and a shoulder/lap belt.
+// Seat facing the nose (-z): backrest behind the cushion, headrest, armrests, belts.
 function seat() {
   const upholstery = std(LEATHER, 0.85);
   return group(
-    box(0.5, 0.75, 0.08, upholstery, 0, 0.42, -0.22),         // backrest
-    box(0.34, 0.2, 0.06, upholstery, 0, 0.86, -0.24),         // headrest
-    box(0.52, 0.12, 0.52, upholstery, 0, 0.05, 0.02),         // seat cushion
-    box(0.08, 0.1, 0.4, upholstery, -0.29, 0.2, -0.02),       // armrests
-    box(0.08, 0.1, 0.4, upholstery, 0.29, 0.2, -0.02),
-    rod([-0.2, 0.7, -0.27], [0.1, -0.02, 0.1], 0.012, std(BLACK)),   // shoulder belt
-    rod([0.2, 0.7, -0.27], [-0.1, -0.02, 0.1], 0.012, std(BLACK)),
-    box(0.45, 0.03, 0.03, std(BLACK), 0, 0.04, 0.22),         // lap belt
+    box(0.5, 0.75, 0.08, upholstery, 0, 0.42, 0.22),          // backrest
+    box(0.34, 0.2, 0.06, upholstery, 0, 0.86, 0.24),          // headrest
+    box(0.52, 0.12, 0.5, upholstery, 0, 0.05, 0.0),           // seat cushion
+    box(0.08, 0.1, 0.4, upholstery, -0.29, 0.2, 0.0),         // armrests
+    box(0.08, 0.1, 0.4, upholstery, 0.29, 0.2, 0.0),
+    rod([-0.22, 0.75, 0.25], [0.1, 0.0, -0.12], 0.012, std(BLACK)), // shoulder belts
+    rod([0.22, 0.75, 0.25], [-0.1, 0.0, -0.12], 0.012, std(BLACK)),
+    box(0.45, 0.03, 0.03, std(BLACK), 0, 0.1, -0.15),         // lap belt
     cyl(0.04, 0.05, 0.1, std(STEEL, 0.4, 0.7), 0, -0.2, 0, 'y', 16), // seat base
     cyl(0.03, 0.03, 0.4, std(STEEL, 0.4, 0.7), 0, -0.02, 0, 'y'),
   );
@@ -183,14 +183,24 @@ const BUILDERS = {
   fuselage: () => {
     // Open-top shell: the wall is missing over the cabin so the interior is visible.
     const gap = 1.5;
-    const shellGeo = new THREE.CylinderGeometry(0.5, 0.85, 8, 40, 1, true, Math.PI - gap / 2, Math.PI * 2 - gap);
+    const thetaStart = Math.PI - gap / 2;
+    const thetaLength = Math.PI * 2 - gap;
+    const shellGeo = new THREE.CylinderGeometry(0.5, 0.85, 8, 40, 1, true, thetaStart, thetaLength);
     shellGeo.rotateX(Math.PI / 2);
     const shell = mesh(shellGeo, std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide }));
 
+    // Interior trim: a skin just inside the cabin walls, from the firewall to the aft bulkhead
+    const trimGeo = new THREE.CylinderGeometry(0.53, 0.78, 5.7, 40, 1, true, thetaStart, thetaLength);
+    trimGeo.rotateX(Math.PI / 2);
+    const trim = mesh(trimGeo, std(0x3b3f46, 0.9, 0, { side: THREE.BackSide }), 0, 0, -0.95);
+
     const stripes = [1, -1].map(s => box(0.02, 0.14, 6.2, std(BLUE), 0.73 * s, -0.12, 0.3));
-    const floor = box(1.3, 0.05, 6.2, std(0x2b2d31, 0.9), 0, -0.42, -0.2);
+    const carpet = box(1.2, 0.03, 5.7, std(0x35404f, 0.95), 0, -0.4, -0.95);
+    const centreConsole = box(0.2, 0.28, 1.1, std(0x2a2c30, 0.7, 0.2), 0, -0.25, -0.9);
     const firewall = box(1.5, 1.3, 0.05, std(0x6b6f76, 0.7, 0.4), 0, 0.05, -3.9);
     const aftBulkhead = box(1.2, 0.9, 0.05, std(PAINT, 0.6), 0, 0.1, 1.9);
+    const rearSeats = [-0.5, 0.5].map(x => { const s = seat(); s.position.set(x, -0.5, 0.95); return s; });
+
     const sideWindows = [];
     for (const z of [-2.7, -1.8, -0.9, 0.0, 0.9]) {
       for (const s of [1, -1]) {
@@ -198,13 +208,21 @@ const BUILDERS = {
         sideWindows.push(box(0.03, 0.42, 0.05, std(PAINT, 0.5), 0.8 * s, 0.22, z + 0.38));
       }
     }
-    // Windshield frame and glass, raked back over the instrument panel
+    // Pilot's door outline on the right side
+    const door = [
+      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.8, 0.65, -1.85),
+      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.8, -0.35, -1.85),
+      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.8, 0.15, -2.8),
+      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.8, 0.15, -0.9),
+    ];
+
+    // Windshield and its frame, raked back over the instrument panel
     const windshield = box(1.4, 0.6, 0.02, glass(), 0, 0.5, -2.5);
     windshield.rotation.x = -0.6;
     const frameBar = box(1.45, 0.05, 0.05, std(PAINT, 0.5), 0, 0.82, -2.45);
-    // Doors outline on the right side
-    const doorLine = box(0.02, 1.0, 0.02, std(0x888888), 0.8, 0.1, -1.0);
-    return group(shell, ...stripes, floor, firewall, aftBulkhead, ...sideWindows, windshield, frameBar, doorLine);
+
+    return group(shell, trim, ...stripes, carpet, centreConsole, firewall, aftBulkhead,
+      ...rearSeats, ...sideWindows, ...door, windshield, frameBar);
   },
 
   wing_left: wing(-1),

@@ -462,6 +462,25 @@ $('load').onclick = () => {
   refreshAll();
   log('Build loaded.', 'good');
 };
+// Instant assemble: installs every part in a valid order, skipping the hangar work.
+$('instant').onclick = () => {
+  if (!window.confirm('Instant assemble will fit every part to the aircraft right now. Continue?')) return;
+  if (held) dropHeld();
+  let progress = true;
+  while (progress) {
+    progress = false;
+    for (const part of aircraft.parts) {
+      if (!asm.has(part.id) && asm.install(part.id).ok) progress = true;
+    }
+  }
+  applyBuildToScene();
+  refreshAll();
+  saveAutomatic();
+  const left = aircraft.parts.filter(p => !asm.has(p.id));
+  if (left.length) log(`Could not fit: ${left.map(p => p.name).join(', ')}.`, 'bad');
+  else log(`Instant assembly complete: ${aircraft.parts.length} parts fitted.`, 'good');
+};
+
 $('reset').onclick = () => {
   asm.installed.clear();
   flight.reset();
