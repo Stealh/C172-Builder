@@ -91,6 +91,41 @@ const XP_PARTS = ['fuselage', 'fuselage_centre', 'fin', 'wing_left', 'wing_right
   'stabilizer', 'gear_nose', 'gear_main', 'engine', 'propeller'];
 const XP_TEXTURES = ['fuselage', 'wings', 'cockpit', 'engine'];
 
+// Read an X-Plane OBJ8 interior directly. The cabin OBJ files share the airframe's
+// original coordinate frame, so apply the same offsets used by the airframe converter.
+function parseOBJ8(text, dz = -2.90, dy = -0.96) {
+  const vertices = [];
+  const uvs = [];
+  const indices = [];
+  const ranges = [];
+  for (const line of text.split(/\\r?\\n/)) {
+    const p = line.trim().split(/\\s+/);
+    if (p[0] === 'VT') {
+      vertices.push(Number(p[1]), Number(p[2]) + dy, Number(p[3]) + dz);
+      uvs.push(Number(p[7]) || 0, Number(p[8]) || 0);
+    } else if (p[0] === 'IDX') {
+      indices.push(Number(p[1]));
+    } else if (p[0] === 'IDX10') {
+      for (let i = 1; i < p.length && i <= 10; i++) indices.push(Number(p[i]));
+    } else if (p[0] === 'TRIS') {
+      ranges.push([Number(p[1]), Number(p[2])]);
+    }
+  }
+
+  const triangleIndices = [];
+  for (const [start, count] of ranges) {
+    for (let i = start; i < start + count; i++) triangleIndices.push(indices[i]);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(triangleIndices);
+  const flat = geometry.toNonIndexed();
+  geometry.dispose();
+  flat.computeVertexNormals();
+  return flat;
+}
+
 function parseIndexed(buf) {
   const view = new DataView(buf);
   const nv = view.getUint32(0, true);
@@ -125,6 +160,29 @@ export async function loadAirframe(base = 'assets/xplane/') {
       const res = await fetch(base + name + '.bin');
       if (res.ok) XP.set(name, parseIndexed(await res.arrayBuffer()));
     } catch (_) { /* missing asset: the part falls back to a small block */ }
+  }));
+
+  // The uploaded OBJ8 cabin sections are kept as source files and parsed at load time.
+  await Promise.all([
+    ['interior_1', '../interior_1.obj'],
+    ['interior_2', '../interior_2.obj'],
+  ].map(async ([name, path]) => {
+    try {
+      const res = await fetch(new URL(path, import.meta.url));
+      if (res.ok) XP.set(name, parseOBJ8(await res.text()));
+    } catch (_) { /* optional cabin section: retain the exterior if unavailable */ }
+  }));
+
+  // The OBJ files reference these optional colour maps. Plain cabin materials are used if absent.
+  await Promise.all([
+    ['interior1', '../interior.png'],
+    ['interior2', '../interior_2.png'],
+  ].map(async ([name, path]) => {
+    try {
+      const tex = await loader.loadAsync(new URL(path, import.meta.url).href);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      TEX[name] = tex;
+    } catch (_) { /* optional texture not uploaded */ }
   }));
 }
 
@@ -172,6 +230,8 @@ const BUILDERS = {
   fuselage: () => group(
     ...xp('fuselage', airframeMat()).children,
     ...xp('fuselage_centre', wingMat()).children,
+    ...xp('interior_1', textureMat('interior1', 0x77736d)).children,
+    ...xp('interior_2', textureMat('interior2', 0x55585b)).children,
   ),
 
   wing_left: () => xp('wing_left', wingMat()),
