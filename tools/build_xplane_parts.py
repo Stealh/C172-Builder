@@ -1,79 +1,85 @@
 """Split the X-Plane C172 OBJ8 files into per-part geometry for the game.
 
-Frame: X-Plane coordinates are shifted so the nose sits at z=-4.0 (game nose) and the
-ground (gear bottom) sits at y=-2.15 relative to the aircraft origin, matching the game.
-Each part file stores vertices relative to that part's socket (its `pos`), so a model placed
-at `pos` lines up with the assembled aircraft.
+Each part file stores vertices relative to that part's socket (its `pos` in parts.js), and
+`pos` is the centroid of the part's geometry, so a model placed at `pos` lines up with the
+assembled aircraft. Airframe files share one frame: nose at z=-4.0 and ground at y=-2.15 in the
+game, which is the X-Plane frame shifted by SZ/SY. The engine and propeller files use their own
+origin (the prop flange) and are mapped to the nose and cowl centre separately.
+
+Usage: python3 tools/build_xplane_parts.py <attachments dir> <output dir>
 """
-import sys, os, json
+import sys, os, json, struct
 sys.path.insert(0, os.path.dirname(__file__))
 from xplane_obj8 import read_obj8
 
-SRC = sys.argv[1]
-OUT = sys.argv[2]
-SZ, SY = -2.90, -0.96    # z and y shift from X-Plane frame to game frame
+SRC, OUT = sys.argv[1], sys.argv[2]
+SZ, SY = -2.90, -0.96              # airframe: X-Plane -> game frame
+ENG_SZ, ENG_SY = -4.0, -1.15       # engine and prop: flange at nose, crank at cowl centre
 
-def shifted(path):
-    return [tuple(v[0] + (0 if k else 0) for k in [0]) for v in []]  # placeholder (unused)
 
-def load(fn):
-    tris = read_obj8(os.path.join(SRC, fn))
-    out = []
-    for tri in tris:
-        out.append(tuple((x, y + SY, z + SZ) for (x, y, z) in tri))
-    return out
+def load(fn, dz, dy):
+    return [tuple((x, y + dy, z + dz) for (x, y, z) in tri) for tri in read_obj8(os.path.join(SRC, fn))]
+
+
+def tri_c(tri):
+    return tuple(sum(v[k] for v in tri) / 3 for k in range(3))
+
 
 def centroid(tris):
-    n = 0; sx = sy = sz = 0.0
+    n = sx = sy = sz = 0.0
     for tri in tris:
         for (x, y, z) in tri:
             sx += x; sy += y; sz += z; n += 1
     return (sx / n, sy / n, sz / n)
 
-def tri_c(tri):
-    return tuple(sum(v[k] for v in tri) / 3 for k in range(3))
 
-fus = load('7c70165c-fuselage.obj')
-cab = load('3e4ef01c-cockpit_1.obj')
-wings = load('caad5b90-wings.obj')
-gear = load('c2dafb02-fuselage_gear.obj')
+fus = load('7c70165c-fuselage.obj', SZ, SY)
+cab = load('2e083a0d-Cessna_172SP_cockpit.obj', SZ, SY)
+rear = load('2f56df75-cockpit_seats_rear.obj', SZ, SY)
+front = load('62d04de2-cockpit_seats_front.obj', SZ, SY)
+wings = load('caad5b90-wings.obj', SZ, SY)
+gear = load('c2dafb02-fuselage_gear.obj', SZ, SY)
+engine = load('1c34cffd-engine.obj', ENG_SZ, ENG_SY)
+prop = load('4b28fc28-propeller.obj', ENG_SZ, ENG_SY)
 
 # Fin: the upper tail part of the fuselage file (above the tail cone).
-fin = [t for t in fus if tri_c(t)[1] > 0.1 and tri_c(t)[2] > -4.0 + 6.0 and tri_c(t)[1] > -0.5 and tri_c(t)[2] > 2.4]
+fin = [t for t in fus if tri_c(t)[1] > 0.1 and tri_c(t)[2] > 2.0 and tri_c(t)[1] > -0.5]
 fin_ids = set(id(t) for t in fin)
-fuselage = [t for t in fus if id(t) not in fin_ids] + cab
+fuselage = [t for t in fus if id(t) not in fin_ids] + cab + rear
 
-# Wings file: wings (z < ~3.5 raw) split by side; stabilizer is the tail part.
-wing_l = [t for t in wings if tri_c(t)[0] < 0 and tri_c(t)[2] < 3.5 - 2.9]
-wing_r = [t for t in wings if tri_c(t)[0] >= 0 and tri_c(t)[2] < 3.5 - 2.9]
-stab = [t for t in wings if tri_c(t)[2] >= 3.5 - 2.9]
+# Wings file: main wings (raw z < 3.5) split by side; the stabilizer is the tail part.
+wing_l = [t for t in wings if tri_c(t)[0] < 0 and tri_c(t)[2] < 0.6]
+wing_r = [t for t in wings if tri_c(t)[0] >= 0 and tri_c(t)[2] < 0.6]
+stab = [t for t in wings if tri_c(t)[2] >= 0.6]
 
 gear_nose = [t for t in gear if abs(tri_c(t)[0]) < 0.5]
 gear_main = [t for t in gear if abs(tri_c(t)[0]) >= 0.5]
 
+seat_pilot = [t for t in front if tri_c(t)[0] < 0]
+seat_copilot = [t for t in front if tri_c(t)[0] >= 0]
+
 parts = {
-    'fuselage': (fuselage, None),           # pos [0,0,0], geometry in airframe frame
-    'fin': (fin, 'centroid'),
-    'wing_left': (wing_l, 'centroid'),
-    'wing_right': (wing_r, 'centroid'),
-    'stabilizer': (stab, 'centroid'),
-    'gear_nose': (gear_nose, 'centroid'),
-    'gear_main': (gear_main, 'centroid'),
+    'fuselage': (fuselage, False),
+    'fin': (fin, True),
+    'wing_left': (wing_l, True),
+    'wing_right': (wing_r, True),
+    'stabilizer': (stab, True),
+    'gear_nose': (gear_nose, True),
+    'gear_main': (gear_main, True),
+    'seat_pilot': (seat_pilot, True),
+    'seat_copilot': (seat_copilot, True),
+    'engine': (engine, True),
+    'propeller': (prop, True),
 }
 os.makedirs(OUT, exist_ok=True)
 pos = {}
-for name, (tris, mode) in parts.items():
-    if mode is None:
-        p = (0.0, 0.0, 0.0)
-    else:
-        c = centroid(tris)
-        p = tuple(round(v, 2) for v in c)
+for name, (tris, use_centroid) in parts.items():
+    p = tuple(round(v, 2) for v in centroid(tris)) if use_centroid else (0.0, 0.0, 0.0)
     pos[name] = p
     flat = []
     for tri in tris:
         for (x, y, z) in tri:
             flat += [x - p[0], y - p[1], z - p[2]]
-    import struct
     with open(os.path.join(OUT, name + '.f32'), 'wb') as f:
         f.write(struct.pack('<%df' % len(flat), *flat))
     print(name, len(tris), 'tris, pos', p)

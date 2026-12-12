@@ -52,12 +52,6 @@ function rod(a, b, r, m) {
   return m2;
 }
 
-// A smooth tube following a curve through the given points (local coordinates).
-function tube(points, radius, m) {
-  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
-  return mesh(new THREE.TubeGeometry(curve, 32, radius, 10), m);
-}
-
 // Flat plate in the aircraft's z-y plane (chord along z, span along y), thickness along x.
 // pts are [z, y] pairs, drawn in order.
 function plateZY(pts, thickness, m) {
@@ -96,7 +90,8 @@ const group = (...children) => {
 // by tools/build_xplane_parts.py into per-part Float32 vertex files (x,y,z per vertex). Each file is
 // relative to its part's socket (`pos` in parts.js). Call loadAirframe() once before building parts.
 const XP = new Map();
-const XP_PARTS = ['fuselage', 'fin', 'wing_left', 'wing_right', 'stabilizer', 'gear_nose', 'gear_main'];
+const XP_PARTS = ['fuselage', 'fin', 'wing_left', 'wing_right', 'stabilizer', 'gear_nose', 'gear_main',
+  'seat_pilot', 'seat_copilot', 'engine', 'propeller'];
 
 export async function loadAirframe(base = 'assets/xplane/') {
   await Promise.all(XP_PARTS.map(async name => {
@@ -156,23 +151,6 @@ function gauge(label, needleDeg) {
   return group(housing, ring, face, pivot);
 }
 
-// Seat facing the nose (-z): backrest behind the cushion, headrest, armrests, belts.
-function seat() {
-  const upholstery = std(LEATHER, 0.85);
-  return group(
-    box(0.5, 0.75, 0.08, upholstery, 0, 0.42, 0.22),
-    box(0.34, 0.2, 0.06, upholstery, 0, 0.86, 0.24),
-    box(0.52, 0.12, 0.5, upholstery, 0, 0.05, 0.0),
-    box(0.08, 0.1, 0.4, upholstery, -0.29, 0.2, 0.0),
-    box(0.08, 0.1, 0.4, upholstery, 0.29, 0.2, 0.0),
-    rod([-0.22, 0.75, 0.25], [0.1, 0.0, -0.12], 0.012, std(BLACK)),
-    rod([0.22, 0.75, 0.25], [-0.1, 0.0, -0.12], 0.012, std(BLACK)),
-    box(0.45, 0.03, 0.03, std(BLACK), 0, 0.1, -0.15),
-    cyl(0.04, 0.05, 0.1, std(STEEL, 0.4, 0.7), 0, -0.2, 0, 'y', 16),
-    cyl(0.03, 0.03, 0.4, std(STEEL, 0.4, 0.7), 0, -0.02, 0, 'y'),
-  );
-}
-
 // Fallback for anything without a detailed builder: a plain block.
 function fallback(part) {
   return group(mesh(new THREE.BoxGeometry(...part.size), std(part.color)));
@@ -223,27 +201,7 @@ const BUILDERS = {
     rod([0.6, -0.6, 0], [-0.6, 0.6, 0], 0.025, std(STEEL, 0.5, 0.7)),
   ),
 
-  engine: () => {
-    const parts = [
-      box(0.6, 0.4, 0.6, std(0x5c6066, 0.6, 0.4)),            // crankcase
-      box(0.5, 0.2, 0.6, std(DARK, 0.6, 0.5), 0, -0.3, 0),    // oil sump
-      box(0.3, 0.25, 0.3, std(0x222222), 0, 0.35, 0),         // air intake
-    ];
-    for (const [x, y] of [[-0.34, 0.16], [0.34, 0.16], [-0.34, -0.16], [0.34, -0.16]]) {
-      parts.push(cyl(0.1, 0.1, 0.6, std(0x7a7f87, 0.5, 0.6), x, y, -0.22, 'z'));     // barrel
-      parts.push(cyl(0.13, 0.11, 0.18, std(0x8a8f97, 0.5, 0.6), x, y, -0.55, 'z'));  // head
-      parts.push(box(0.2, 0.06, 0.2, std(0x2c2f34, 0.6, 0.5), x, y + 0.13, -0.3));    // valve cover
-      for (const z of [-0.05, -0.17, -0.29, -0.41, -0.53]) {
-        parts.push(cyl(0.16, 0.16, 0.02, std(0x6a6e75, 0.6, 0.5), x, y, z, 'z', 24)); // cooling fins
-      }
-    }
-    for (const x of [-0.3, 0.3]) {
-      parts.push(tube([[x, -0.25, -0.1], [x * 1.1, -0.3, -0.5], [x * 1.2, -0.25, -0.7]], 0.03, std(0x2e2e2e, 0.7)));
-    }
-    const inner = group(...parts);
-    inner.position.z = 0.6; // pull the engine forward so its nose sits inside the cowl
-    return group(inner);
-  },
+  engine: () => xp('engine', std(0x6f747c, 0.6, 0.4)),
 
   oil_system: () => group(
     box(0.5, 0.22, 0.5, std(DARK, 0.7, 0.4)),
@@ -281,10 +239,7 @@ const BUILDERS = {
     return group(cowl, stripe);
   },
 
-  propeller: () => group(
-    cyl(0.1, 0.12, 0.25, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 16),
-    mesh(propellerGeometry(), std(0x1c1c1c, 0.4, 0.3, { side: THREE.DoubleSide })),
-  ),
+  propeller: () => xp('propeller', std(0x1c1c1c, 0.4, 0.3, { side: THREE.DoubleSide })),
 
   spinner: () => {
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 24), std(PAINT, 0.4, 0.2));
@@ -331,8 +286,8 @@ const BUILDERS = {
     box(0.03, 0.09, 0.03, std(RED), 0, 0.1, 0.05),
   ),
 
-  seat_pilot: seat,
-  seat_copilot: seat,
+  seat_pilot: () => xp('seat_pilot', std(LEATHER, 0.85)),
+  seat_copilot: () => xp('seat_copilot', std(LEATHER, 0.85)),
 
   yoke: () => group(
     mesh(new THREE.TorusGeometry(0.2, 0.018, 10, 36), std(DARK, 0.5)),
@@ -398,23 +353,6 @@ function fuelTank() {
     mesh(new THREE.SphereGeometry(0.14, 16, 12), std(0x3c6e9e, 0.4, 0.3), 0, 0, -0.6),
     cyl(0.03, 0.03, 0.03, std(BLACK), 0, 0.14, 0.05, 'y', 10),
   );
-}
-
-// Propeller blade plate, tapered planform, thin extrusion.
-function propellerGeometry() {
-  const s = new THREE.Shape();
-  s.moveTo(-1.0, 0.03);
-  s.lineTo(-0.2, 0.09);
-  s.lineTo(0.2, 0.09);
-  s.lineTo(1.0, 0.03);
-  s.lineTo(1.0, -0.03);
-  s.lineTo(0.2, -0.09);
-  s.lineTo(-0.2, -0.09);
-  s.lineTo(-1.0, -0.03);
-  s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false });
-  g.translate(0, 0, -0.015);
-  return g;
 }
 
 // Build the model for one part. Every mesh is tagged with its part id so the player can pick it up.
