@@ -53,7 +53,8 @@ camera.lookAt(0, 1.2, 0);
 
 const hangar = buildHangar();
 scene.add(hangar.root);
-const colliders = [...hangar.colliders, { min: [-6.3, -4.9], max: [6.3, 4.9] }]; // the aircraft itself
+// Collision for the visible hangar objects only (benches, racks, chests). The aircraft has none.
+const colliders = [...hangar.colliders];
 
 const runway = new THREE.Mesh(
   new THREE.PlaneGeometry(40, 400),
