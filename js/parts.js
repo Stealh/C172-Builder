@@ -129,16 +129,6 @@ export const C172 = {
 
     // ---------- Instruments ----------
 
-
-    { id: 'seat_pilot', name: 'Pilot seat', cat: 'Cockpit', weight: 20, arm: 37,
-      requires: ['fuselage'], pos: [-0.24, -1.07, -1.77], size: [0.5, 0.6, 0.5], color: 0x2b2b2b,
-      desc: 'Left seat. Adds pilot weight when occupied.' },
-    { id: 'seat_copilot', name: 'Copilot seat', cat: 'Cockpit', weight: 20, arm: 37,
-      requires: ['fuselage'], pos: [0.24, -1.07, -1.77], size: [0.5, 0.6, 0.5], color: 0x2b2b2b,
-      desc: 'Right seat.' },
-
-    // ---------- Instruments ----------
-
     // ---------- Avionics and other ----------
     { id: 'pitot_tube', name: 'Pitot tube', cat: 'Other', weight: 1, arm: 95,
       requires: ['wing_left'], pos: [-3.0, -0.68, -1.4], size: [0.05, 0.05, 0.5], cyl: true, color: 0xcccccc,
