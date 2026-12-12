@@ -13,7 +13,10 @@ def read_obj8(path):
                 continue
             tag = parts[0]
             if tag == 'VT':
-                verts.append((float(parts[1]), float(parts[2]), float(parts[3])))
+                # VT: x y z nx ny nz u v. Returned as (x, y, z, u, v).
+                u = float(parts[7]) if len(parts) > 8 else 0.0
+                v = float(parts[8]) if len(parts) > 8 else 0.0
+                verts.append((float(parts[1]), float(parts[2]), float(parts[3]), u, v))
             elif tag == 'IDX':
                 indices.append(int(parts[1]))
             elif tag == 'IDX10':

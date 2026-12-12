@@ -81,28 +81,45 @@ const group = (...children) => {
 
 
 // ---------- X-Plane airframe ----------
-// Binary layout (see tools/build_xplane_parts.py): uint32 vertex count, uint32 index count,
-// float32 xyz per unique vertex, uint32 indices. Returned as one BufferGeometry, expanded to
-// per-triangle vertices so the shading stays flat, as in the original OBJ.
+// The airframe comes from the X-Plane C172 OBJ8 model, converted by tools/build_xplane_parts.py.
+// Each file is an indexed binary: uint32 vertex count, uint32 index count, then float32 x y z u v per
+// unique vertex, then uint32 indices. Positions are relative to the part's socket (`pos` in parts.js).
+// Textures come from the X-Plane colour maps in assets/xplane/tex/.
+const XP = new Map();
+const TEX = {};
+const XP_PARTS = ['fuselage', 'fuselage_centre', 'fuselage_cabin', 'fin', 'wing_left', 'wing_right',
+  'stabilizer', 'gear_nose', 'gear_main', 'seat_pilot', 'seat_copilot', 'engine', 'propeller'];
+const XP_TEXTURES = ['fuselage', 'wings'];
+
 function parseIndexed(buf) {
   const view = new DataView(buf);
   const nv = view.getUint32(0, true);
   const ni = view.getUint32(4, true);
-  const positions = new Float32Array(buf, 8, nv * 3);
-  const indices = new Uint32Array(buf, 8 + nv * 12, ni);
+  const raw = new Float32Array(buf, 8, nv * 5);
+  const positions = new Float32Array(nv * 3);
+  const uvs = new Float32Array(nv * 2);
+  for (let i = 0; i < nv; i++) {
+    positions.set(raw.subarray(i * 5, i * 5 + 3), i * 3);
+    uvs.set(raw.subarray(i * 5 + 3, i * 5 + 5), i * 2);
+  }
+  const indices = new Uint32Array(buf, 8 + nv * 20, ni);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   g.setIndex(new THREE.BufferAttribute(indices, 1));
+  // Expanded per triangle so the shading stays flat, as in the original model.
   return g.toNonIndexed();
 }
-// The fuselage, wings, tailplane, fin and gear come from the X-Plane C172 OBJ8 model, converted
-// by tools/build_xplane_parts.py into per-part Float32 vertex files (x,y,z per vertex). Each file is
-// relative to its part's socket (`pos` in parts.js). Call loadAirframe() once before building parts.
-const XP = new Map();
-const XP_PARTS = ['fuselage', 'fin', 'wing_left', 'wing_right', 'stabilizer', 'gear_nose', 'gear_main',
-  'seat_pilot', 'seat_copilot', 'engine', 'propeller'];
 
 export async function loadAirframe(base = 'assets/xplane/') {
+  const loader = new THREE.TextureLoader();
+  await Promise.all(XP_TEXTURES.map(async name => {
+    try {
+      const tex = await loader.loadAsync(base + 'tex/' + name + '.jpg');
+      tex.colorSpace = THREE.SRGBColorSpace;
+      TEX[name] = tex;
+    } catch (_) { /* missing texture: the airframe falls back to plain paint */ }
+  }));
   await Promise.all(XP_PARTS.map(async name => {
     try {
       const res = await fetch(base + name + '.bin');
@@ -111,7 +128,18 @@ export async function loadAirframe(base = 'assets/xplane/') {
   }));
 }
 
-// One X-Plane part as a mesh with smooth normals. Falls back to a small block if the asset is missing.
+// Airframe materials: the X-Plane colour map (the _NRM maps are packed normal and metalness data, not plain
+// normal maps, so they are not used), or plain paint if the texture is missing.
+const airframeMat = () => new THREE.MeshStandardMaterial({
+  color: TEX.fuselage ? 0xffffff : PAINT, map: TEX.fuselage ?? null,
+  roughness: 0.5, metalness: 0.1,
+});
+const wingMat = () => new THREE.MeshStandardMaterial({
+  color: TEX.wings ? 0xffffff : PAINT, map: TEX.wings ?? null,
+  roughness: 0.5, metalness: 0.1,
+});
+
+// One X-Plane part as a mesh with flat normals. Falls back to a small block if the asset is missing.
 function xp(name, material) {
   const g = XP.get(name);
   if (!g) return group(box(0.3, 0.3, 0.3, material));
@@ -126,15 +154,17 @@ function fallback(part) {
 
 const BUILDERS = {
   fuselage: () => group(
-    ...xp('fuselage', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })).children,
+    ...xp('fuselage', airframeMat()).children,
+    ...xp('fuselage_centre', wingMat()).children,
+    ...xp('fuselage_cabin', std(0xd8d4cc, 0.7, 0.05)).children,
   ),
 
-  wing_left: () => xp('wing_left', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
-  wing_right: () => xp('wing_right', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
+  wing_left: () => xp('wing_left', wingMat()),
+  wing_right: () => xp('wing_right', wingMat()),
 
-  stabilizer: () => xp('stabilizer', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
+  stabilizer: () => xp('stabilizer', wingMat()),
 
-  fin: () => xp('fin', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
+  fin: () => xp('fin', airframeMat()),
 
 
   rudder: () => group(
@@ -269,6 +299,8 @@ function fuelTank() {
 const NO_MODEL = new Set([
   // engine bay, fuel and electrical parts: covered by the X-Plane engine and cockpit models
   'engine_mount', 'oil_system', 'carburetor', 'magnetos', 'alternator', 'starter', 'fuel_lines', 'battery', 'fuel_selector',
+  // the X-Plane gear replaces the procedural wheels
+  'wheels',
 ]);
 
 export function buildPartModel(part) {
