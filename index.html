@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>C172 Build & Fly</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1d21; font-family: system-ui, sans-serif; color: #e8e8e8; }
+    #view { position: fixed; inset: 0; }
+    .panel { position: fixed; background: rgba(20, 22, 26, 0.9); border: 1px solid #333; border-radius: 6px; padding: 10px; font-size: 13px; }
+    #left { top: 10px; left: 10px; bottom: 10px; width: 300px; overflow-y: auto; }
+    #right { top: 10px; right: 10px; width: 300px; }
+    #bottom { bottom: 10px; left: 320px; right: 320px; max-height: 160px; overflow-y: auto; font-family: ui-monospace, monospace; font-size: 12px; }
+    h2 { font-size: 15px; margin: 4px 0 8px; }
+    h3 { font-size: 13px; margin: 12px 0 4px; color: #9ab; text-transform: uppercase; letter-spacing: 0.05em; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; border-bottom: 1px solid #262a30; }
+    .row.done { color: #7fd17f; }
+    .row.blocked { color: #888; }
+    .row button, .btn { background: #2d3440; color: #eee; border: 1px solid #47505e; border-radius: 4px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
+    .row button:hover, .btn:hover { background: #3a4456; }
+    .btn.primary { background: #235a8a; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .small { font-size: 11px; color: #aab; }
+    .bad { color: #ff7b7b; }
+    .good { color: #7fd17f; }
+    #desc { min-height: 48px; color: #ccd; }
+    #cgchart { width: 100%; height: 36px; background: #11141a; border: 1px solid #333; position: relative; margin-top: 6px; }
+    #cgdot { position: absolute; top: 4px; width: 4px; height: 26px; background: #ffd34d; }
+    #envelope { position: absolute; top: 0; bottom: 0; background: rgba(80, 200, 120, 0.25); }
+    #log div { margin: 1px 0; }
+    #hud { font-family: ui-monospace, monospace; font-size: 14px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div id="view"></div>
+
+  <div id="left" class="panel">
+    <h2>Parts bin</h2>
+    <div class="small" id="progress"></div>
+    <div id="partsList"></div>
+  </div>
+
+  <div id="right" class="panel">
+    <h2 id="modeTitle">Workshop</h2>
+    <div id="desc" class="small">Click a part on the left to install it. Parts must go on in the right order.</div>
+
+    <h3>Weight &amp; balance</h3>
+    <div id="wb" class="small"></div>
+    <div id="cgchart"><div id="envelope"></div><div id="cgdot"></div></div>
+
+    <h3>Fuel &amp; occupants</h3>
+    <div class="row"><span>Fuel level</span><input id="fuel" type="range" min="0" max="1" step="0.05" value="1" /></div>
+    <div class="row"><span>Pilot</span><input id="pilot" type="checkbox" /></div>
+    <div class="row"><span>Copilot</span><input id="copilot" type="checkbox" /></div>
+
+    <h3>Save</h3>
+    <div style="display:flex; gap:6px;">
+      <button class="btn" id="save">Save build</button>
+      <button class="btn" id="load">Load build</button>
+      <button class="btn" id="reset">Clear</button>
+    </div>
+
+    <h3>Mode</h3>
+    <div style="display:flex; gap:6px;">
+      <button class="btn" id="toWorkshop">Workshop</button>
+      <button class="btn primary" id="toFly">Pre-flight &amp; fly</button>
+    </div>
+    <div id="flyPanel" style="display:none; margin-top:8px;">
+      <div id="check" class="small"></div>
+      <div style="display:flex; gap:6px; margin-top:6px;">
+        <button class="btn" id="startEngine">Start engine</button>
+        <button class="btn" id="stopEngine">Shut down</button>
+        <button class="btn" id="resetFlight">Reset</button>
+      </div>
+      <div class="small" style="margin-top:8px;">
+        Controls: W/S or Up/Down = pitch (elevator), A/D or Left/Right = roll (ailerons),
+        Q/E = rudder, Shift/Ctrl = throttle, F = flaps, C = camera.
+      </div>
+      <div id="hud" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <div id="bottom" class="panel"><div id="log"></div></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
