@@ -132,16 +132,17 @@ export async function loadAirframe(base = 'assets/xplane/') {
 // normal maps, so they are not used), or plain paint if the texture is missing.
 const airframeMat = () => new THREE.MeshStandardMaterial({
   color: TEX.fuselage ? 0xffffff : PAINT, map: TEX.fuselage ?? null,
-  roughness: 0.5, metalness: 0.1,
+  roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide,
 });
 const wingMat = () => new THREE.MeshStandardMaterial({
   color: TEX.wings ? 0xffffff : PAINT, map: TEX.wings ?? null,
-  roughness: 0.5, metalness: 0.1,
+  roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide,
 });
 
 // Cabin and seats use the X-Plane cockpit colour map; the engine uses its own colour map.
 const textureMat = (name, fallbackColour) => new THREE.MeshStandardMaterial({
   color: TEX[name] ? 0xffffff : fallbackColour, map: TEX[name] ?? null, roughness: 0.6, metalness: 0.15,
+  side: THREE.DoubleSide,
 });
 const cockpitMat = () => textureMat('cockpit', 0x3a3d42);
 
