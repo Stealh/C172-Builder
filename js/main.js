@@ -329,10 +329,10 @@ function blocked(x, z) {
 
 function moveWalk(dt) {
   let fx = 0, fz = 0;
-  if (keys.has('KeyW') || keys.has('w') || keys.has('arrowup')) fz -= 1;
-  if (keys.has('KeyS') || keys.has('s') || keys.has('arrowdown')) fz += 1;
-  if (keys.has('KeyA') || keys.has('a') || keys.has('arrowleft')) fx -= 1;
-  if (keys.has('KeyD') || keys.has('d') || keys.has('arrowright')) fx += 1;
+  if (keys.has('KeyW') || keys.has('arrowup')) fz -= 1;
+  if (keys.has('KeyS') || keys.has('arrowdown')) fz += 1;
+  if (keys.has('KeyA') || keys.has('arrowleft')) fx -= 1;
+  if (keys.has('KeyD') || keys.has('arrowright')) fx += 1;
   if (fx === 0 && fz === 0) return;
 
   const fwd = new THREE.Vector3();
@@ -569,9 +569,9 @@ window.addEventListener('keyup', e => {
 });
 
 function readFlightControls() {
-  const pitch = (keys.has('KeyW') || keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('KeyS') || keys.has('s') || keys.has('arrowdown') ? 1 : 0);
-  const roll = (keys.has('KeyD') || keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('KeyA') || keys.has('a') || keys.has('arrowleft') ? 1 : 0);
-  const yaw = (keys.has('KeyE') || keys.has('e') ? 1 : 0) - (keys.has('KeyQ') || keys.has('q') ? 1 : 0);
+  const pitch = (keys.has('KeyW') || keys.has('arrowup') ? 1 : 0) - (keys.has('KeyS') || keys.has('arrowdown') ? 1 : 0);
+  const roll = (keys.has('KeyD') || keys.has('arrowright') ? 1 : 0) - (keys.has('KeyA') || keys.has('arrowleft') ? 1 : 0);
+  const yaw = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
   const trim = (keys.has('t') ? 1 : 0) - (keys.has('g') ? 1 : 0);
   return { pitch, roll, yaw, trim };
 }
