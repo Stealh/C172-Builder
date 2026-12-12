@@ -91,7 +91,7 @@ const group = (...children) => {
 // relative to its part's socket (`pos` in parts.js). Call loadAirframe() once before building parts.
 const XP = new Map();
 const XP_PARTS = ['fuselage', 'fin', 'wing_left', 'wing_right', 'stabilizer', 'gear_nose', 'gear_main',
-  'seat_pilot', 'seat_copilot', 'engine', 'propeller'];
+  'seat_pilot', 'seat_copilot', 'engine', 'propeller', 'glass'];
 
 export async function loadAirframe(base = 'assets/xplane/') {
   await Promise.all(XP_PARTS.map(async name => {
@@ -157,7 +157,10 @@ function fallback(part) {
 }
 
 const BUILDERS = {
-  fuselage: () => xp('fuselage', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
+  fuselage: () => group(
+    ...xp('fuselage', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })).children,
+    ...xp('glass', glass()).children,
+  ),
 
   wing_left: () => xp('wing_left', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),
   wing_right: () => xp('wing_right', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),

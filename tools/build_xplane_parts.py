@@ -36,6 +36,8 @@ def centroid(tris):
 fus = load('7c70165c-fuselage.obj', SZ, SY)
 cab = load('2e083a0d-Cessna_172SP_cockpit.obj', SZ, SY)
 rear = load('2f56df75-cockpit_seats_rear.obj', SZ, SY)
+interior = load('4d4ae314-interior_1.obj', SZ, SY) + load('06812360-interior_2.obj', SZ, SY) + load('2cb054e2-interior_details.obj', SZ, SY)
+glass = load('28077048-interior_alpha.obj', SZ, SY)
 front = load('62d04de2-cockpit_seats_front.obj', SZ, SY)
 wings = load('caad5b90-wings.obj', SZ, SY)
 gear = load('c2dafb02-fuselage_gear.obj', SZ, SY)
@@ -45,12 +47,14 @@ prop = load('4b28fc28-propeller.obj', ENG_SZ, ENG_SY)
 # Fin: the upper tail part of the fuselage file (above the tail cone).
 fin = [t for t in fus if tri_c(t)[1] > 0.1 and tri_c(t)[2] > 2.0 and tri_c(t)[1] > -0.5]
 fin_ids = set(id(t) for t in fin)
-fuselage = [t for t in fus if id(t) not in fin_ids] + cab + rear
 
 # Wings file: main wings (raw z < 3.5) split by side; the stabilizer is the tail part.
-wing_l = [t for t in wings if tri_c(t)[0] < 0 and tri_c(t)[2] < 0.6]
-wing_r = [t for t in wings if tri_c(t)[0] >= 0 and tri_c(t)[2] < 0.6]
+# Centre section (within 1.2 m of the centreline) belongs to the fuselage, not a wing.
+centre = [t for t in wings if abs(tri_c(t)[0]) < 1.2 and tri_c(t)[2] < 0.6]
+wing_l = [t for t in wings if tri_c(t)[0] <= -1.2 and tri_c(t)[2] < 0.6]
+wing_r = [t for t in wings if tri_c(t)[0] >= 1.2 and tri_c(t)[2] < 0.6]
 stab = [t for t in wings if tri_c(t)[2] >= 0.6]
+fuselage = [t for t in fus if id(t) not in fin_ids] + cab + rear + interior + centre
 
 gear_nose = [t for t in gear if abs(tri_c(t)[0]) < 0.5]
 gear_main = [t for t in gear if abs(tri_c(t)[0]) >= 0.5]
@@ -60,6 +64,7 @@ seat_copilot = [t for t in front if tri_c(t)[0] >= 0]
 
 parts = {
     'fuselage': (fuselage, False),
+    'glass': (glass, False),
     'fin': (fin, True),
     'wing_left': (wing_l, True),
     'wing_right': (wing_r, True),
