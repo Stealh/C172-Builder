@@ -111,6 +111,49 @@
     .help b { color: var(--text); }
     kbd { background: #222a35; border: 1px solid #3a4454; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px;
       font: 11px ui-monospace, monospace; color: #dfe6ef; }
+    /* Refined cockpit-style interface */
+    :root { --radius: 14px; --panel: rgba(13, 19, 28, .9); --accent: #65b8ff; }
+    .panel, #topbar { border-color: rgba(139, 190, 235, .18); box-shadow: 0 16px 42px rgba(0,0,0,.42); }
+    #topbar { height: 58px; background: rgba(10,16,24,.92); }
+    .brand { font-size: 14px; letter-spacing: .06em; }
+    .tab { padding: 8px 16px; }
+    .tab.active { box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+    .panel-head { background: linear-gradient(135deg, rgba(52,106,154,.16), transparent); }
+    .card { border-color: rgba(139,190,235,.12); background: rgba(20,29,41,.86); }
+    .card h3 { color: #9fb6cc; letter-spacing: .11em; }
+    .btn { border-color: rgba(145,185,220,.2); }
+    .btn:focus-visible, .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn.primary { box-shadow: 0 4px 14px rgba(55,139,220,.2); }
+    #hintBar { background: rgba(9,16,25,.92); border-color: rgba(101,184,255,.28); }
+    #bottom { background: rgba(8,13,20,.88); }
+    #hud { padding: 10px 12px; border-radius: 9px; background: rgba(5,11,18,.55); border: 1px solid rgba(139,190,235,.12); }
+    #cameraBar { position: fixed; top: 82px; left: 50%; transform: translateX(-50%); display: flex; gap: 5px;
+      padding: 5px; border-radius: 12px; background: rgba(8,14,22,.88); border: 1px solid var(--line);
+      backdrop-filter: blur(12px); box-shadow: var(--shadow); z-index: 6; }
+    #cameraBar .btn { min-width: 76px; }
+    #cameraBar .btn.active { background: var(--accent-2); border-color: var(--accent); color: white; }
+    #lookHint { position: fixed; top: 136px; left: 50%; transform: translateX(-50%); color: #d3e4f4;
+      background: rgba(8,14,22,.72); padding: 5px 11px; border-radius: 999px; font-size: 11px;
+      pointer-events: none; z-index: 5; white-space: nowrap; }
+    #lookHint.hidden { display:none; }
+    #partsScroll, #right, #bottom { scrollbar-color: #3a526a transparent; scrollbar-width: thin; }
+    @media (max-width: 900px) {
+      #left { width: 230px; }
+      #right { width: 250px; }
+      #bottom { left: 250px; right: 270px; }
+      #modeTitle { display:none; }
+    }
+    @media (max-width: 650px) {
+      #topbar { left: 6px; right: 6px; top: 6px; gap: 7px; padding: 0 8px; }
+      .brand { font-size: 11px; }
+      .tab { padding: 7px 8px; font-size: 11px; }
+      #left { left: 6px; top: 72px; bottom: auto; width: min(44vw, 190px); max-height: 42vh; }
+      #right { right: 6px; top: 72px; width: min(48vw, 210px); max-height: 48vh; padding: 8px; }
+      #bottom { left: 6px; right: 6px; bottom: 6px; height: 90px; }
+      #hintBar { bottom: 104px; max-width: 92%; font-size: 11px; }
+      #cameraBar { top: auto; bottom: 110px; }
+      #lookHint { top: auto; bottom: 158px; }
+    }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -129,6 +172,13 @@
   </div>
 
   <div id="hintBar"><span id="hint">Click the view to look around.</span></div>
+  <div id="cameraBar" class="hidden" aria-label="Camera view controls">
+    <button class="btn small active" data-camera="chase">Chase</button>
+    <button class="btn small" data-camera="cockpit">Cockpit</button>
+    <button class="btn small" data-camera="orbit">Orbit</button>
+    <button class="btn small" id="centerLook" title="Centre camera (H)">Centre</button>
+  </div>
+  <div id="lookHint" class="hidden">Click and move mouse to look all around · Esc releases mouse</div>
 
   <div id="left" class="panel">
     <div class="panel-head">
@@ -170,6 +220,7 @@
 
     <div id="flyPanel" class="card hidden">
       <h3>Pre-flight</h3>
+      <div class="small" style="margin-bottom:8px;">CAMERA · Select a view above or press <kbd>C</kbd></div>
       <div id="check" class="small"></div>
       <div class="btn-row" style="margin-top:8px;">
         <button class="btn small primary" id="startEngine">Start engine</button>

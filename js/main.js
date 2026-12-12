@@ -357,6 +357,21 @@ let cameraMode = 'chase';
 let flapsDown = false;
 let seenWarnings = new Set();
 
+function setCameraMode(next) {
+  cameraMode = next;
+  document.querySelectorAll('[data-camera]').forEach(button => {
+    button.classList.toggle('active', button.dataset.camera === cameraMode);
+  });
+}
+$('centerLook').onclick = () => { look.yaw = 0; look.pitch = 0; };
+document.querySelectorAll('[data-camera]').forEach(button => {
+  button.onclick = () => setCameraMode(button.dataset.camera);
+});
+document.addEventListener('pointerlockchange', () => {
+  const active = mode === 'fly';
+  $('lookHint').classList.toggle('hidden', !active || document.pointerLockElement === renderer.domElement);
+});
+
 function setMode(m) {
   mode = m;
   if (m === 'walk') {
@@ -374,6 +389,8 @@ function setMode(m) {
     $('toFly').classList.remove('active');
     $('flyPanel').classList.add('hidden');
     $('hintBar').style.display = 'block';
+    $('cameraBar').classList.add('hidden');
+    $('lookHint').classList.add('hidden');
     $('crosshair').style.display = 'block';
   } else {
     if (held) dropHeld();
@@ -382,7 +399,9 @@ function setMode(m) {
     setEnvironment(true);
     look.yaw = 0;
     look.pitch = 0;
-    cameraMode = 'chase';
+    setCameraMode('chase');
+    $('cameraBar').classList.remove('hidden');
+    $('lookHint').classList.remove('hidden');
     seenWarnings = new Set();
     $('modeTitle').textContent = 'Pre-flight and flight';
     $('toFly').classList.add('active');
@@ -412,7 +431,7 @@ renderer.domElement.addEventListener('click', () => {
 document.addEventListener('mousemove', e => {
   if (mode !== 'fly' || document.pointerLockElement !== renderer.domElement) return;
   look.yaw -= e.movementX * 0.0025;
-  look.pitch = THREE.MathUtils.clamp(look.pitch - e.movementY * 0.0025, -1.4, 1.4);
+  look.pitch = THREE.MathUtils.clamp(look.pitch - e.movementY * 0.0025, -1.52, 1.52);
 });
 
 // ---------- Parts list and weight & balance panels ----------
@@ -555,7 +574,7 @@ window.addEventListener('keydown', e => {
       log(`Flaps ${flapsDown ? 'down' : 'up'}.`);
     }
     if (k === 'c') {
-      cameraMode = cameraMode === 'chase' ? 'cockpit' : cameraMode === 'cockpit' ? 'orbit' : 'chase';
+      setCameraMode(cameraMode === 'chase' ? 'cockpit' : cameraMode === 'cockpit' ? 'orbit' : 'chase');
     }
     if (k === 'h') {
       look.yaw = 0;
@@ -620,7 +639,7 @@ function frame(now) {
       camera.position.lerp(target, 0.1);
       camera.lookAt(aircraftGroup.position);
     } else if (cameraMode === 'cockpit') {
-      const pos = aircraftGroup.position.clone().add(new THREE.Vector3(0, 0.2, -1.9).applyEuler(aircraftGroup.rotation));
+      const pos = aircraftGroup.position.clone().add(new THREE.Vector3(0, -0.28, -2.35).applyEuler(aircraftGroup.rotation));
       camera.position.copy(pos);
       camera.lookAt(pos.clone().add(fwd));
     } else {
@@ -637,7 +656,7 @@ function frame(now) {
       `HDG ${snap.heading.toFixed(0)}° · Pitch ${snap.pitch.toFixed(1)}° · Roll ${snap.roll.toFixed(1)}°<br>` +
       `Throttle ${(throttleSetting * 100).toFixed(0)}% · Fuel ${snap.fuel.toFixed(0)} lb · Flaps ${flapsDown ? 'DOWN' : 'UP'}<br>` +
       `Engine ${snap.engineRunning ? '<span class="good">RUNNING</span>' : 'STOPPED'} · ${snap.airborne ? 'AIRBORNE' : 'ON GROUND'}<br>` +
-      `<span class="hint">Click view: mouse look · H: centre view · C: camera</span>`;
+      `<span class="hint">Drag mouse: look 360° · H: centre view · C: change camera · Esc: release mouse</span>`;
 
     for (const w of snap.warnings) {
       if (!seenWarnings.has(w)) {
