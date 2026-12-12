@@ -2,7 +2,6 @@
 // Detailed 3D models for each C172 part. Each builder returns a THREE.Group whose origin
 // is the part's mounting point (`pos` in parts.js), so a model placed at its socket lines up.
 // Units are metres. The nose points toward -z, the tail toward +z, the right wing is +x.
-// The fuselage is cut away along the top so the cabin and cockpit can be seen.
 
 import * as THREE from 'three';
 
@@ -59,6 +58,32 @@ function tube(points, radius, m) {
   return mesh(new THREE.TubeGeometry(curve, 32, radius, 10), m);
 }
 
+// Flat plate in the aircraft's z-y plane (chord along z, span along y), thickness along x.
+// pts are [z, y] pairs, drawn in order.
+function plateZY(pts, thickness, m) {
+  const s = new THREE.Shape();
+  pts.forEach(([z, y], i) => (i === 0 ? s.moveTo(-z, y) : s.lineTo(-z, y)));
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: thickness, bevelEnabled: false });
+  g.rotateY(Math.PI / 2);
+  g.translate(-thickness / 2, 0, 0);
+  return mesh(g, m);
+}
+
+// Flat plate in the x-z plane (chord along z, span along x), lying flat with thickness along y.
+function plateXZ(xMin, xMax, zFront, zBack, thickness, m, y = 0) {
+  const s = new THREE.Shape();
+  s.moveTo(xMin, zFront);
+  s.lineTo(xMax, zFront);
+  s.lineTo(xMax, zBack);
+  s.lineTo(xMin, zBack);
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: thickness, bevelEnabled: false });
+  g.rotateX(Math.PI / 2);
+  g.translate(0, thickness / 2 + y, 0);
+  return mesh(g, m);
+}
+
 const group = (...children) => {
   const g = new THREE.Group();
   children.forEach(c => g.add(c));
@@ -108,20 +133,20 @@ function gauge(label, needleDeg) {
 function seat() {
   const upholstery = std(LEATHER, 0.85);
   return group(
-    box(0.5, 0.75, 0.08, upholstery, 0, 0.42, 0.22),          // backrest
-    box(0.34, 0.2, 0.06, upholstery, 0, 0.86, 0.24),          // headrest
-    box(0.52, 0.12, 0.5, upholstery, 0, 0.05, 0.0),           // seat cushion
-    box(0.08, 0.1, 0.4, upholstery, -0.29, 0.2, 0.0),         // armrests
+    box(0.5, 0.75, 0.08, upholstery, 0, 0.42, 0.22),
+    box(0.34, 0.2, 0.06, upholstery, 0, 0.86, 0.24),
+    box(0.52, 0.12, 0.5, upholstery, 0, 0.05, 0.0),
+    box(0.08, 0.1, 0.4, upholstery, -0.29, 0.2, 0.0),
     box(0.08, 0.1, 0.4, upholstery, 0.29, 0.2, 0.0),
-    rod([-0.22, 0.75, 0.25], [0.1, 0.0, -0.12], 0.012, std(BLACK)), // shoulder belts
+    rod([-0.22, 0.75, 0.25], [0.1, 0.0, -0.12], 0.012, std(BLACK)),
     rod([0.22, 0.75, 0.25], [-0.1, 0.0, -0.12], 0.012, std(BLACK)),
-    box(0.45, 0.03, 0.03, std(BLACK), 0, 0.1, -0.15),         // lap belt
-    cyl(0.04, 0.05, 0.1, std(STEEL, 0.4, 0.7), 0, -0.2, 0, 'y', 16), // seat base
+    box(0.45, 0.03, 0.03, std(BLACK), 0, 0.1, -0.15),
+    cyl(0.04, 0.05, 0.1, std(STEEL, 0.4, 0.7), 0, -0.2, 0, 'y', 16),
     cyl(0.03, 0.03, 0.4, std(STEEL, 0.4, 0.7), 0, -0.02, 0, 'y'),
   );
 }
 
-// Wing planform: wide constant-chord root section, tapering to a rounded tip, thin profile.
+// Wing: wide root section, tapering to a rounded tip. Local origin is the wing's mounting point.
 function wing(side) {
   return () => {
     const root = -2.5 * side;
@@ -138,28 +163,302 @@ function wing(side) {
     g.rotateX(-Math.PI / 2);
     g.translate(0, -0.04, 0);
     const wingMesh = mesh(g, std(PAINT, 0.5, 0.1));
-    // Navigation light on the tip
-    const light = mesh(new THREE.SphereGeometry(0.06, 10, 10), std(side > 0 ? 0x33ff66 : 0xff3344, 0.3, 0, { emissive: side > 0 ? 0x33ff66 : 0xff3344, emissiveIntensity: 0.8 }), tip, 0.02, 0.0);
+    const lightColour = side > 0 ? 0x33ff66 : 0xff3344;
+    const light = mesh(new THREE.SphereGeometry(0.06, 10, 10), std(lightColour, 0.3, 0, { emissive: lightColour, emissiveIntensity: 0.8 }), tip, 0.02, 0);
     return group(wingMesh, light);
   };
 }
 
-// Vertical fin profile (in the z-y plane), thickness along x.
-function finGeometry() {
-  const s = new THREE.Shape();
-  // shape x = -(aircraft z), so the leading edge is forward
-  s.moveTo(0.5, -0.6);
-  s.quadraticCurveTo(0.2, 0.2, 0.1, 0.7);
-  s.lineTo(-0.4, 0.7);
-  s.lineTo(-0.5, -0.6);
-  s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: false });
-  g.rotateY(Math.PI / 2);
-  g.translate(-0.03, 0, 0);
-  return g;
+// Fallback for anything without a detailed builder: a plain block.
+function fallback(part) {
+  return group(mesh(new THREE.BoxGeometry(...part.size), std(part.color)));
 }
 
-// Propeller blade plate, twisted look from a tapered planform and a thin extrusion.
+const BUILDERS = {
+  fuselage: () => {
+    // Body of revolution with a C172-style profile: deep cabin, rounded cowl, tapering tail cone.
+    const profile = [
+      [0.44, -4.0], [0.6, -3.6], [0.66, -3.0], [0.68, -2.2], [0.67, -1.2],
+      [0.64, -0.2], [0.58, 0.6], [0.48, 1.4], [0.36, 2.2], [0.25, 3.1], [0.13, 4.0],
+    ].map(([r, z]) => new THREE.Vector2(r, -z));
+    // Open top over the cabin so the cockpit and seats are visible. Lathe angle 0 is the top.
+    const gap = 1.5;
+    const bodyGeo = new THREE.LatheGeometry(profile, 48, gap / 2, Math.PI * 2 - gap);
+    bodyGeo.rotateX(-Math.PI / 2);
+    const body = mesh(bodyGeo, std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide }));
+
+    const carpet = box(1.2, 0.03, 5.6, std(0x35404f, 0.95), 0, -0.4, -0.9);
+    const centreConsole = box(0.2, 0.28, 1.1, std(0x2a2c30, 0.7, 0.2), 0, -0.25, -0.9);
+    const firewall = box(1.4, 1.2, 0.05, std(0x6b6f76, 0.7, 0.4), 0, 0.0, -3.7);
+    const aftBulkhead = box(1.1, 0.9, 0.05, std(PAINT, 0.6), 0, 0.05, 1.9);
+    const rearSeats = [-0.5, 0.5].map(x => { const s = seat(); s.position.set(x, -0.5, 0.95); return s; });
+
+    const stripes = [1, -1].map(s => box(0.02, 0.12, 5.8, std(BLUE), 0.66 * s, -0.12, 0.2));
+    const sideWindows = [];
+    for (const z of [-2.6, -1.7, -0.8, 0.1, 1.0]) {
+      for (const s of [1, -1]) {
+        sideWindows.push(box(0.02, 0.36, 0.7, glass(), 0.645 * s, 0.22, z));
+        sideWindows.push(box(0.03, 0.4, 0.05, std(PAINT, 0.5), 0.66 * s, 0.22, z + 0.36));
+      }
+    }
+    const door = [
+      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.66, 0.6, -1.8),
+      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.66, -0.35, -1.8),
+      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.66, 0.13, -2.75),
+      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.66, 0.13, -0.85),
+    ];
+    const windshield = box(1.3, 0.6, 0.02, glass(), 0, 0.5, -2.5);
+    windshield.rotation.x = -0.6;
+    const frameBar = box(1.35, 0.05, 0.05, std(PAINT, 0.5), 0, 0.84, -2.45);
+
+    return group(body, carpet, centreConsole, firewall, aftBulkhead,
+      ...rearSeats, ...stripes, ...sideWindows, ...door, windshield, frameBar);
+  },
+
+  wing_left: wing(-1),
+  wing_right: wing(1),
+
+  stabilizer: () => {
+    // Flat tailplane with a slight taper toward the tips
+    const s = new THREE.Shape();
+    s.moveTo(-1.5, 0.5);
+    s.lineTo(1.5, 0.5);
+    s.lineTo(1.4, -0.5);
+    s.lineTo(-1.4, -0.5);
+    s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, -0.025, 0);
+    return group(mesh(g, std(PAINT, 0.5, 0.1)));
+  },
+
+  fin: () => {
+    // Swept fin: leading edge forward, tip rounded, trailing edge straight
+    return group(plateZY([[-0.5, -0.6], [-0.2, 0.25], [0.05, 0.6], [0.1, 0.72], [-0.35, 0.72], [-0.45, 0.4], [0.5, -0.6]], 0.06, std(PAINT, 0.5, 0.1)));
+  },
+
+  rudder: () => group(
+    plateZY([[-0.3, -0.5], [0.3, -0.5], [0.3, 0.5], [-0.25, 0.5]], 0.05, std(PAINT, 0.5, 0.1)),
+    box(0.06, 0.9, 0.04, std(BLUE), 0, 0, -0.2),
+  ),
+
+  elevators: () => group(
+    plateXZ(-1.3, -0.1, -0.22, 0.28, 0.04, std(PAINT, 0.5, 0.1), 0),
+    plateXZ(0.1, 1.3, -0.22, 0.28, 0.04, std(PAINT, 0.5, 0.1), 0),
+  ),
+
+  ailerons: () => group(
+    plateXZ(-5.4, -3.9, 0.35, 1.0, 0.04, std(PAINT, 0.5, 0.1), 0),
+    plateXZ(3.9, 5.4, 0.35, 1.0, 0.04, std(PAINT, 0.5, 0.1), 0),
+  ),
+
+  flaps: () => group(
+    plateXZ(-2.3, -0.9, 0.05, 0.6, 0.04, std(0xdcdcd6, 0.5, 0.1), 0),
+    plateXZ(0.9, 2.3, 0.05, 0.6, 0.04, std(0xdcdcd6, 0.5, 0.1), 0),
+  ),
+
+  wing_struts: () => group(
+    rod([2.6, 0.25, 0], [0.9, -0.9, 0], 0.03, std(CHROME, 0.3, 0.8)),
+    rod([-2.6, 0.25, 0], [-0.9, -0.9, 0], 0.03, std(CHROME, 0.3, 0.8)),
+  ),
+
+  engine_mount: () => group(
+    box(1.2, 0.06, 0.08, std(STEEL, 0.5, 0.7), 0, 0.6, 0),
+    box(1.2, 0.06, 0.08, std(STEEL, 0.5, 0.7), 0, -0.6, 0),
+    box(0.08, 1.2, 0.08, std(STEEL, 0.5, 0.7), 0.6, 0, 0),
+    box(0.08, 1.2, 0.08, std(STEEL, 0.5, 0.7), -0.6, 0, 0),
+    rod([-0.6, -0.6, 0], [0.6, 0.6, 0], 0.025, std(STEEL, 0.5, 0.7)),
+    rod([0.6, -0.6, 0], [-0.6, 0.6, 0], 0.025, std(STEEL, 0.5, 0.7)),
+  ),
+
+  engine: () => {
+    const parts = [
+      box(0.6, 0.4, 0.6, std(0x5c6066, 0.6, 0.4)),            // crankcase
+      box(0.5, 0.2, 0.6, std(DARK, 0.6, 0.5), 0, -0.3, 0),    // oil sump
+      box(0.3, 0.25, 0.3, std(0x222222), 0, 0.35, 0),         // air intake
+    ];
+    for (const [x, y] of [[-0.34, 0.16], [0.34, 0.16], [-0.34, -0.16], [0.34, -0.16]]) {
+      parts.push(cyl(0.1, 0.1, 0.6, std(0x7a7f87, 0.5, 0.6), x, y, -0.22, 'z'));     // barrel
+      parts.push(cyl(0.13, 0.11, 0.18, std(0x8a8f97, 0.5, 0.6), x, y, -0.55, 'z'));  // head
+      parts.push(box(0.2, 0.06, 0.2, std(0x2c2f34, 0.6, 0.5), x, y + 0.13, -0.3));    // valve cover
+      for (const z of [-0.05, -0.17, -0.29, -0.41, -0.53]) {
+        parts.push(cyl(0.16, 0.16, 0.02, std(0x6a6e75, 0.6, 0.5), x, y, z, 'z', 24)); // cooling fins
+      }
+    }
+    for (const x of [-0.3, 0.3]) {
+      parts.push(tube([[x, -0.25, -0.1], [x * 1.1, -0.3, -0.5], [x * 1.2, -0.25, -0.7]], 0.03, std(0x2e2e2e, 0.7)));
+    }
+    const inner = group(...parts);
+    inner.position.z = 0.6; // pull the engine forward so its nose sits inside the cowl
+    return group(inner);
+  },
+
+  oil_system: () => group(
+    box(0.5, 0.22, 0.5, std(DARK, 0.7, 0.4)),
+    cyl(0.07, 0.07, 0.2, std(0x8d6e2a, 0.5, 0.5), 0.22, 0, 0, 'y'),
+    cyl(0.03, 0.03, 0.12, std(BLACK), -0.2, -0.15, 0, 'y'),
+  ),
+
+  carburetor: () => group(
+    box(0.3, 0.3, 0.3, std(0x7c8189, 0.5, 0.6)),
+    cyl(0.2, 0.2, 0.22, std(0x2e2e2e, 0.9), 0, 0.25, 0, 'y'),
+  ),
+
+  magnetos: () => group(
+    box(0.18, 0.18, 0.18, std(0x3b3b3b, 0.5, 0.5), -0.12, 0, 0),
+    box(0.18, 0.18, 0.18, std(0x3b3b3b, 0.5, 0.5), 0.12, 0, 0),
+    cyl(0.02, 0.02, 0.3, std(BLACK), 0, 0.15, 0, 'x'),
+  ),
+
+  alternator: () => group(
+    cyl(0.15, 0.15, 0.35, std(0x666b72, 0.4, 0.6), 0, 0, 0, 'y', 24),
+    box(0.05, 0.2, 0.1, std(BLACK), 0.15, 0, 0),
+  ),
+
+  starter: () => group(cyl(0.1, 0.1, 0.25, std(METAL, 0.4, 0.7), 0, 0, 0, 'z', 20)),
+
+  cowling: () => {
+    // Nose cowl sized to the fuselage nose. Local origin is the mounting point.
+    const profile = [
+      [0.0, -0.22], [0.3, -0.22], [0.44, -0.12], [0.55, 0.1], [0.62, 0.45], [0.66, 0.85], [0.66, 1.2],
+    ].map(([r, z]) => new THREE.Vector2(r, -z));
+    const geo = new THREE.LatheGeometry(profile, 40);
+    geo.rotateX(-Math.PI / 2);
+    const cowl = mesh(geo, std(PAINT, 0.4, 0.2, { side: THREE.DoubleSide }));
+    const stripe = cyl(0.67, 0.67, 0.05, std(BLUE), 0, 0, 0.55, 'z', 40);
+    return group(cowl, stripe);
+  },
+
+  propeller: () => group(
+    cyl(0.1, 0.12, 0.25, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 16),
+    mesh(propellerGeometry(), std(0x1c1c1c, 0.4, 0.3, { side: THREE.DoubleSide })),
+  ),
+
+  spinner: () => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 24), std(PAINT, 0.4, 0.2));
+    cone.geometry.rotateX(-Math.PI / 2);
+    cone.castShadow = true;
+    return group(cone);
+  },
+
+  gear_nose: () => group(
+    tube([[0, 0.75, 0], [0, 0.1, -0.02], [0, -0.5, -0.02]], 0.04, std(STEEL, 0.4, 0.8)),
+    box(0.1, 0.4, 0.22, std(PAINT, 0.5), 0, -0.15, -0.05),
+  ),
+
+  gear_main: () => group(
+    tube([[-1.4, -0.5, 0], [-0.9, 0.0, 0], [-0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),
+    tube([[1.4, -0.5, 0], [0.9, 0.0, 0], [0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),
+    tube([[-0.5, 0.7, 0], [0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),
+    cyl(0.06, 0.06, 0.2, std(STEEL, 0.4, 0.8), -0.5, 0.7, 0, 'x', 10),
+    box(0.16, 0.4, 0.12, std(PAINT, 0.5), -1.1, -0.2, 0.03),
+    box(0.16, 0.4, 0.12, std(PAINT, 0.5), 1.1, -0.2, 0.03),
+  ),
+
+  wheels: () => {
+    const wheelAt = (x, z) => {
+      const tireGeo = new THREE.TorusGeometry(0.25, 0.1, 12, 28);
+      tireGeo.rotateY(Math.PI / 2);
+      const tire = mesh(tireGeo, std(0x151515, 0.9, 0.05), x, 0, z);
+      const hub = cyl(0.13, 0.13, 0.2, std(0xd9d9d9, 0.4, 0.6), x, 0, z, 'x', 20);
+      const brake = cyl(0.11, 0.11, 0.04, std(0x333333), x + (x < 0 ? -0.1 : 0.1), 0, z, 'x', 20);
+      return group(tire, hub, brake);
+    };
+    return group(wheelAt(-1.4, 0), wheelAt(1.4, 0), wheelAt(0, -3.6));
+  },
+
+  fuel_tank_left: () => fuelTank(),
+  fuel_tank_right: () => fuelTank(),
+
+  fuel_selector: () => group(
+    box(0.15, 0.1, 0.15, std(DARK)),
+    cyl(0.05, 0.05, 0.08, std(RED), 0, 0.08, 0, 'y'),
+  ),
+
+  fuel_lines: () => group(cyl(0.025, 0.025, 3.5, std(BLACK), 0, 0, 0, 'z')),
+
+  battery: () => group(
+    box(0.42, 0.3, 0.5, std(0x2a2a2a, 0.7)),
+    box(0.44, 0.04, 0.52, std(0x222222, 0.6), 0, 0.17, 0),
+    cyl(0.03, 0.03, 0.08, std(RED), -0.1, 0.22, 0, 'y'),
+    cyl(0.03, 0.03, 0.08, std(BLACK), 0.1, 0.22, 0, 'y'),
+  ),
+
+  master_switch: () => group(
+    box(0.16, 0.14, 0.1, std(0xdcdcdc, 0.4)),
+    box(0.03, 0.09, 0.03, std(RED), 0, 0.1, 0.05),
+  ),
+
+  seat_pilot: seat,
+  seat_copilot: seat,
+
+  yoke: () => group(
+    mesh(new THREE.TorusGeometry(0.2, 0.018, 10, 36), std(DARK, 0.5)),
+    box(0.4, 0.03, 0.04, std(DARK, 0.5)),
+    cyl(0.035, 0.035, 0.07, std(DARK, 0.5), 0, 0, 0, 'z', 14),
+    cyl(0.03, 0.03, 0.55, std(DARK, 0.5), 0, 0, 0.3, 'z', 14),
+  ),
+
+  rudder_pedals: () => group(
+    box(0.22, 0.04, 0.3, std(DARK, 0.5), -0.18, 0, 0),
+    box(0.22, 0.04, 0.3, std(DARK, 0.5), 0.18, 0, 0),
+    box(0.22, 0.08, 0.03, std(0x333333, 0.4, 0.6), -0.18, 0.04, -0.14),
+    box(0.22, 0.08, 0.03, std(0x333333, 0.4, 0.6), 0.18, 0.04, -0.14),
+  ),
+
+  throttle_quadrant: () => group(
+    box(0.22, 0.12, 0.42, std(0x3a3a3a, 0.5, 0.5)),
+    cyl(0.03, 0.03, 0.12, std(RED), -0.06, 0.08, -0.1, 'y'),
+    cyl(0.03, 0.03, 0.12, std(0x3366ff), 0, 0.08, 0, 'y'),
+    cyl(0.03, 0.03, 0.12, std(BLACK), 0.06, 0.08, 0.1, 'y'),
+    box(0.1, 0.02, 0.1, std(0x222222), -0.06, 0.13, -0.1),
+  ),
+
+  flap_lever: () => group(
+    box(0.12, 0.25, 0.04, std(0x222222, 0.6)),
+    box(0.04, 0.16, 0.05, std(BLACK), 0, 0.1, 0.02),
+  ),
+
+  instrument_panel: () => group(
+    box(1.5, 0.66, 0.1, std(0x2e2e2e, 0.8, 0.2)),
+    box(1.5, 0.08, 0.5, std(0x232323, 0.8, 0.2), 0, 0.37, -0.2),
+    box(0.4, 0.14, 0.04, std(0x111111, 0.6), 0.5, -0.22, -0.05),
+    box(0.3, 0.1, 0.04, std(0x33ff66, 0.3, 0, { emissive: 0x33ff66, emissiveIntensity: 0.5 }), 0.5, -0.17, -0.07),
+    box(0.3, 0.04, 0.03, std(0x111111), -0.6, -0.1, -0.06),
+    box(0.3, 0.04, 0.03, std(0x111111), -0.6, -0.2, -0.06),
+  ),
+  airspeed: () => gauge('KIAS', -60),
+  altimeter: () => gauge('ALT', 30),
+  attitude: () => gauge('ATT', 0),
+  tachometer: () => gauge('RPM', 90),
+
+  pitot_tube: () => group(
+    cyl(0.02, 0.02, 0.6, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 10),
+    cyl(0.04, 0.04, 0.12, std(METAL, 0.3, 0.8), 0, 0, -0.3, 'z', 10),
+  ),
+
+  static_port: () => group(cyl(0.04, 0.04, 0.02, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 12)),
+
+  antenna: () => group(cyl(0.012, 0.012, 0.5, std(BLACK), 0, 0, 0, 'y', 8)),
+
+  com_radio: () => group(
+    box(0.26, 0.12, 0.06, std(0x1a1a1a, 0.5, 0.2)),
+    box(0.12, 0.05, 0.01, std(0x33ff66, 0.3, 0, { emissive: 0x33ff66, emissiveIntensity: 0.6 }), -0.04, 0.02, -0.035),
+    cyl(0.02, 0.02, 0.02, std(BLACK), 0.09, -0.02, -0.035, 'z', 10),
+  ),
+};
+
+// Wing fuel tank: a capsule along the chord with a fuel cap.
+function fuelTank() {
+  return group(
+    cyl(0.14, 0.14, 1.2, std(0x3c6e9e, 0.4, 0.3), 0, 0, 0, 'z', 20),
+    mesh(new THREE.SphereGeometry(0.14, 16, 12), std(0x3c6e9e, 0.4, 0.3), 0, 0, 0.6),
+    mesh(new THREE.SphereGeometry(0.14, 16, 12), std(0x3c6e9e, 0.4, 0.3), 0, 0, -0.6),
+    cyl(0.03, 0.03, 0.03, std(BLACK), 0, 0.14, 0.05, 'y', 10),
+  );
+}
+
+// Propeller blade plate, tapered planform, thin extrusion.
 function propellerGeometry() {
   const s = new THREE.Shape();
   s.moveTo(-1.0, 0.03);
@@ -175,264 +474,6 @@ function propellerGeometry() {
   g.translate(0, 0, -0.015);
   return g;
 }
-
-// Fallback for anything without a detailed builder: a plain block.
-function fallback(part) {
-  return group(mesh(new THREE.BoxGeometry(...part.size), std(part.color)));
-}
-
-const BUILDERS = {
-  fuselage: () => {
-    // Body of revolution with a C172-style profile: deep cabin, rounded cowl, tapering tail cone.
-    // Profile is [radius, distance aft of the nose] from the cowl to the tail; axis runs along z.
-    const profile = [
-      [0.44, -4.0], [0.6, -3.6], [0.66, -3.0], [0.68, -2.2], [0.67, -1.2],
-      [0.64, -0.2], [0.58, 0.6], [0.48, 1.4], [0.36, 2.2], [0.25, 3.1], [0.13, 4.0],
-    ].map(([r, z]) => new THREE.Vector2(r, -z));
-    // Leave the top of the cabin open so the cockpit and seats can be seen.
-    // Lathe angle 0 is the top of the body, so the open gap is centred on it.
-    const gap = 1.5;
-    const bodyGeo = new THREE.LatheGeometry(profile, 48, gap / 2, Math.PI * 2 - gap);
-    bodyGeo.rotateX(-Math.PI / 2); // lathe axis (y) becomes the aircraft's length (z)
-    const body = mesh(bodyGeo, std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide }));
-
-    // Cabin floor and interior, shown through the open top
-    const carpet = box(1.2, 0.03, 5.6, std(0x35404f, 0.95), 0, -0.4, -0.9);
-    const centreConsole = box(0.2, 0.28, 1.1, std(0x2a2c30, 0.7, 0.2), 0, -0.25, -0.9);
-    const firewall = box(1.4, 1.2, 0.05, std(0x6b6f76, 0.7, 0.4), 0, 0.0, -3.7);
-    const aftBulkhead = box(1.1, 0.9, 0.05, std(PAINT, 0.6), 0, 0.05, 1.9);
-    const rearSeats = [-0.5, 0.5].map(x => { const s = seat(); s.position.set(x, -0.5, 0.95); return s; });
-
-    // Stripe along the cabin side, following the fuselage curve
-    const stripes = [1, -1].map(s => box(0.02, 0.12, 5.8, std(BLUE), 0.66 * s, -0.12, 0.2));
-
-    const sideWindows = [];
-    for (const z of [-2.6, -1.7, -0.8, 0.1, 1.0]) {
-      for (const s of [1, -1]) {
-        sideWindows.push(box(0.02, 0.36, 0.7, glass(), 0.645 * s, 0.22, z));
-        sideWindows.push(box(0.03, 0.4, 0.05, std(PAINT, 0.5), 0.66 * s, 0.22, z + 0.36));
-      }
-    }
-    // Pilot's door outline on the right side
-    const door = [
-      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.66, 0.6, -1.8),
-      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.66, -0.35, -1.8),
-      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.66, 0.13, -2.75),
-      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.66, 0.13, -0.85),
-    ];
-
-    // Windshield, raked back over the instrument panel, with its frame
-    const windshield = box(1.3, 0.6, 0.02, glass(), 0, 0.5, -2.5);
-    windshield.rotation.x = -0.6;
-    const frameBar = box(1.35, 0.05, 0.05, std(PAINT, 0.5), 0, 0.84, -2.45);
-
-    return group(body, carpet, centreConsole, firewall, aftBulkhead,
-      ...rearSeats, ...stripes, ...sideWindows, ...door, windshield, frameBar);
-  },
-
-  wing_left: wing(-1),
-  wing_right: wing(1),
-
-  stabilizer: () => {
-    const shape = new THREE.Shape();
-    shape.moveTo(-1.5, 0.5);
-    shape.lineTo(1.5, 0.5);
-    shape.lineTo(1.5, -0.5);
-    shape.lineTo(-1.5, -0.5);
-    shape.closePath();
-    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false });
-    g.rotateX(-Math.PI / 2);
-    g.translate(0, -0.025, 0);
-    return group(mesh(g, std(PAINT, 0.5, 0.1)));
-  },
-  fin: () => group(mesh(finGeometry(), std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide }))),
-  rudder: () => group(box(0.06, 1.0, 0.5, std(PAINT, 0.5)), box(0.07, 0.08, 0.5, std(BLUE), 0, 0.45, 0)),
-  elevators: () => group(
-    box(1.3, 0.04, 0.5, std(PAINT, 0.5), -0.75, 0, 0),
-    box(1.3, 0.04, 0.5, std(PAINT, 0.5), 0.75, 0, 0),
-  ),
-
-  ailerons: () => group(
-    box(2.2, 0.04, 0.3, std(PAINT, 0.5), -4.4, 0, 1.0),
-    box(2.2, 0.04, 0.3, std(PAINT, 0.5), 4.4, 0, 1.0),
-  ),
-  flaps: () => group(
-    box(2.0, 0.04, 0.35, std(0xdcdcd6, 0.5), -1.6, 0, 0.1),
-    box(2.0, 0.04, 0.35, std(0xdcdcd6, 0.5), 1.6, 0, 0.1),
-  ),
-  wing_struts: () => group(
-    rod([2.6, 0.25, 0], [0.9, -0.9, 0], 0.03, std(CHROME, 0.3, 0.8)),
-    rod([-2.6, 0.25, 0], [-0.9, -0.9, 0], 0.03, std(CHROME, 0.3, 0.8)),
-  ),
-
-  engine_mount: () => group(
-    box(1.2, 0.06, 0.08, std(STEEL, 0.5, 0.7), 0, 0.6, 0),
-    box(1.2, 0.06, 0.08, std(STEEL, 0.5, 0.7), 0, -0.6, 0),
-    box(0.08, 1.2, 0.08, std(STEEL, 0.5, 0.7), 0.6, 0, 0),
-    box(0.08, 1.2, 0.08, std(STEEL, 0.5, 0.7), -0.6, 0, 0),
-    rod([-0.6, -0.6, 0], [0.6, 0.6, 0], 0.025, std(STEEL, 0.5, 0.7)),
-    rod([0.6, -0.6, 0], [-0.6, 0.6, 0], 0.025, std(STEEL, 0.5, 0.7)),
-  ),
-  engine: () => {
-    const parts = [
-      box(0.6, 0.4, 0.6, std(0x5c6066, 0.6, 0.4)),            // crankcase
-      box(0.5, 0.2, 0.6, std(DARK, 0.6, 0.5), 0, -0.42, 0),   // oil sump
-      box(0.3, 0.25, 0.3, std(0x222222), 0, 0.45, 0),         // air intake
-      cyl(0.09, 0.09, 0.12, std(0x3a3d42, 0.5, 0.6), 0, 0.5, -0.5, 'z'), // carb air cleaner
-    ];
-    for (const [x, y] of [[-0.34, 0.16], [0.34, 0.16], [-0.34, -0.16], [0.34, -0.16]]) {
-      parts.push(cyl(0.1, 0.1, 0.6, std(0x7a7f87, 0.5, 0.6), x, y, -0.22, 'z'));     // barrel
-      parts.push(cyl(0.13, 0.11, 0.18, std(0x8a8f97, 0.5, 0.6), x, y, -0.55, 'z'));  // head
-      parts.push(box(0.2, 0.06, 0.2, std(0x2c2f34, 0.6, 0.5), x, y + 0.14, -0.3));    // valve cover
-      for (const z of [-0.05, -0.17, -0.29, -0.41, -0.53]) {
-        parts.push(cyl(0.16, 0.16, 0.02, std(0x6a6e75, 0.6, 0.5), x, y, z, 'z', 24)); // cooling fins
-      }
-    }
-    for (const x of [-0.5, 0.5]) {
-      parts.push(tube([[x, -0.3, -0.1], [x * 1.1, -0.38, -0.5], [x * 1.2, -0.3, -0.7]], 0.03, std(0x2e2e2e, 0.7)));
-    }
-    const inner = group(...parts);
-    inner.position.z = 0.6; // pull the engine forward so its nose sits inside the cowl
-    return group(inner);
-  },
-  oil_system: () => group(
-    box(0.5, 0.22, 0.5, std(DARK, 0.7, 0.4)),
-    cyl(0.07, 0.07, 0.2, std(0x8d6e2a, 0.5, 0.5), 0.22, 0, 0, 'y'),
-    cyl(0.03, 0.03, 0.12, std(BLACK), -0.2, -0.15, 0, 'y'),
-  ),
-  carburetor: () => group(
-    box(0.3, 0.3, 0.3, std(0x7c8189, 0.5, 0.6)),
-    cyl(0.2, 0.2, 0.22, std(0x2e2e2e, 0.9), 0, 0.25, 0, 'y'),
-  ),
-  magnetos: () => group(
-    box(0.18, 0.18, 0.18, std(0x3b3b3b, 0.5, 0.5), -0.12, 0, 0),
-    box(0.18, 0.18, 0.18, std(0x3b3b3b, 0.5, 0.5), 0.12, 0, 0),
-    cyl(0.02, 0.02, 0.3, std(BLACK), 0, 0.15, 0, 'x'),
-  ),
-  alternator: () => group(
-    cyl(0.15, 0.15, 0.35, std(0x666b72, 0.4, 0.6), 0, 0, 0, 'y', 24),
-    box(0.05, 0.2, 0.1, std(BLACK), 0.15, 0, 0),
-  ),
-  starter: () => group(cyl(0.1, 0.1, 0.25, std(METAL, 0.4, 0.7), 0, 0, 0, 'z', 20)),
-  cowling: () => {
-    // Nose cowl sized to the fuselage nose. Local origin is the mounting point, so the cowl runs
-    // from just ahead of it (-z) back to the cabin (+z), closed at the nose and open at the back.
-    const profile = [
-      [0.0, -0.22], [0.3, -0.22], [0.44, -0.12], [0.55, 0.1], [0.62, 0.45], [0.66, 0.85], [0.66, 1.2],
-    ].map(([r, z]) => new THREE.Vector2(r, -z));
-    const geo = new THREE.LatheGeometry(profile, 40);
-    geo.rotateX(-Math.PI / 2);
-    const cowl = mesh(geo, std(PAINT, 0.4, 0.2, { side: THREE.DoubleSide }));
-    const stripe = cyl(0.67, 0.67, 0.05, std(BLUE), 0, 0, 0.55, 'z', 40);
-    return group(cowl, stripe);
-  },
-  propeller: () => group(
-    cyl(0.1, 0.12, 0.25, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 16),
-    mesh(propellerGeometry(), std(0x1c1c1c, 0.4, 0.3, { side: THREE.DoubleSide })),
-  ),
-  spinner: () => {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 24), std(PAINT, 0.4, 0.2));
-    cone.geometry.rotateX(-Math.PI / 2);
-    cone.castShadow = true;
-    return group(cone);
-  },
-
-  gear_nose: () => group(
-    tube([[0, 0.75, 0], [0, 0.1, -0.02], [0, -0.5, -0.02]], 0.04, std(STEEL, 0.4, 0.8)),
-    box(0.1, 0.4, 0.22, std(PAINT, 0.5), 0, -0.15, -0.05), // strut fairing
-  ),
-  gear_main: () => group(
-    tube([[-1.4, -0.5, 0], [-0.9, 0.0, 0], [-0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),   // left leg
-    tube([[1.4, -0.5, 0], [0.9, 0.0, 0], [0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),     // right leg
-    tube([[-0.5, 0.7, 0], [0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),                    // bracket across the belly
-    cyl(0.06, 0.06, 0.2, std(STEEL, 0.4, 0.8), -0.5, 0.7, 0, 'x', 10),
-    box(0.16, 0.4, 0.12, std(PAINT, 0.5), -1.1, -0.2, 0.03),  // fairings
-    box(0.16, 0.4, 0.12, std(PAINT, 0.5), 1.1, -0.2, 0.03),
-  ),
-  wheels: () => {
-    const wheelAt = (x, z) => {
-      const tireGeo = new THREE.TorusGeometry(0.25, 0.1, 12, 28);
-      tireGeo.rotateY(Math.PI / 2);
-      const tire = mesh(tireGeo, std(0x151515, 0.9, 0.05), x, 0, z);
-      const hub = cyl(0.13, 0.13, 0.2, std(0xd9d9d9, 0.4, 0.6), x, 0, z, 'x', 20);
-      const brake = cyl(0.11, 0.11, 0.04, std(0x333333), x + (x < 0 ? -0.1 : 0.1), 0, z, 'x', 20);
-      return group(tire, hub, brake);
-    };
-    return group(wheelAt(-1.4, 0), wheelAt(1.4, 0), wheelAt(0, -3.6));
-  },
-
-  fuel_tank_left: () => group(cyl(0.14, 0.14, 1.4, std(0x3c6e9e, 0.4, 0.3), 0, 0, 0, 'z', 20)),
-  fuel_tank_right: () => group(cyl(0.14, 0.14, 1.4, std(0x3c6e9e, 0.4, 0.3), 0, 0, 0, 'z', 20)),
-  fuel_selector: () => group(
-    box(0.15, 0.1, 0.15, std(DARK)),
-    cyl(0.05, 0.05, 0.08, std(RED), 0, 0.08, 0, 'y'),
-  ),
-  fuel_lines: () => group(cyl(0.025, 0.025, 3.5, std(BLACK), 0, 0, 0, 'z')),
-
-  battery: () => group(
-    box(0.42, 0.3, 0.5, std(0x2a2a2a, 0.7)),
-    box(0.44, 0.04, 0.52, std(0x222222, 0.6), 0, 0.17, 0),
-    cyl(0.03, 0.03, 0.08, std(RED), -0.1, 0.22, 0, 'y'),
-    cyl(0.03, 0.03, 0.08, std(BLACK), 0.1, 0.22, 0, 'y'),
-  ),
-  master_switch: () => group(
-    box(0.16, 0.14, 0.1, std(0xdcdcdc, 0.4)),
-    box(0.03, 0.09, 0.03, std(RED), 0, 0.1, 0.05),
-  ),
-
-  seat_pilot: seat,
-  seat_copilot: seat,
-
-  yoke: () => group(
-    // Wheel: a ring with a hub, pointing back toward the pilot
-    mesh(new THREE.TorusGeometry(0.2, 0.018, 10, 36), std(DARK, 0.5)),
-    box(0.4, 0.03, 0.04, std(DARK, 0.5)),
-    cyl(0.035, 0.035, 0.07, std(DARK, 0.5), 0, 0, 0, 'z', 14),
-    cyl(0.03, 0.03, 0.55, std(DARK, 0.5), 0, 0, 0.3, 'z', 14),  // column
-  ),
-  rudder_pedals: () => group(
-    box(0.22, 0.04, 0.3, std(DARK, 0.5), -0.18, 0, 0),
-    box(0.22, 0.04, 0.3, std(DARK, 0.5), 0.18, 0, 0),
-    box(0.22, 0.08, 0.03, std(0x333333, 0.4, 0.6), -0.18, 0.04, -0.14),
-    box(0.22, 0.08, 0.03, std(0x333333, 0.4, 0.6), 0.18, 0.04, -0.14),
-  ),
-  throttle_quadrant: () => group(
-    box(0.22, 0.12, 0.42, std(0x3a3a3a, 0.5, 0.5)),
-    cyl(0.03, 0.03, 0.12, std(RED), -0.06, 0.08, -0.1, 'y'),   // throttle
-    cyl(0.03, 0.03, 0.12, std(0x3366ff), 0, 0.08, 0, 'y'),     // mixture
-    cyl(0.03, 0.03, 0.12, std(BLACK), 0.06, 0.08, 0.1, 'y'),   // carb heat
-    box(0.1, 0.02, 0.1, std(0x222222), -0.06, 0.13, -0.1),
-  ),
-  flap_lever: () => group(
-    box(0.12, 0.25, 0.04, std(0x222222, 0.6)),
-    box(0.04, 0.16, 0.05, std(BLACK), 0, 0.1, 0.02),
-  ),
-
-  instrument_panel: () => group(
-    box(1.5, 0.66, 0.1, std(0x2e2e2e, 0.8, 0.2)),        // main panel
-    box(1.5, 0.08, 0.5, std(0x232323, 0.8, 0.2), 0, 0.37, -0.2), // glare shield
-    box(0.4, 0.14, 0.04, std(0x111111, 0.6), 0.5, -0.22, -0.05), // radio stack
-    box(0.3, 0.1, 0.04, std(0x33ff66, 0.3, 0, { emissive: 0x33ff66, emissiveIntensity: 0.5 }), 0.5, -0.17, -0.07),
-    box(0.3, 0.04, 0.03, std(0x111111), -0.6, -0.1, -0.06),      // switch row
-    box(0.3, 0.04, 0.03, std(0x111111), -0.6, -0.2, -0.06),
-  ),
-  airspeed: () => gauge('KIAS', -60),
-  altimeter: () => gauge('ALT', 30),
-  attitude: () => gauge('ATT', 0),
-  tachometer: () => gauge('RPM', 90),
-
-  pitot_tube: () => group(
-    cyl(0.02, 0.02, 0.6, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 10),
-    cyl(0.04, 0.04, 0.12, std(METAL, 0.3, 0.8), 0, 0, -0.3, 'z', 10),
-  ),
-  static_port: () => group(cyl(0.04, 0.04, 0.02, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 12)),
-  antenna: () => group(cyl(0.012, 0.012, 0.5, std(BLACK), 0, 0, 0, 'y', 8)),
-  com_radio: () => group(
-    box(0.26, 0.12, 0.06, std(0x1a1a1a, 0.5, 0.2)),
-    box(0.12, 0.05, 0.01, std(0x33ff66, 0.3, 0, { emissive: 0x33ff66, emissiveIntensity: 0.6 }), -0.04, 0.02, -0.035),
-    cyl(0.02, 0.02, 0.02, std(BLACK), 0.09, -0.02, -0.035, 'z', 10),
-  ),
-};
 
 // Build the model for one part. Every mesh is tagged with its part id so the player can pick it up.
 export function buildPartModel(part) {
