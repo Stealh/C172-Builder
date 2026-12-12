@@ -444,10 +444,15 @@ renderer.domElement.addEventListener('click', () => {
   const hits = ray.intersectObject(consoleModel, true);
   for (const hit of hits) {
     let node = hit.object;
-    while (node && node !== consoleModel && !['throttleLever', 'mixtureLever'].includes(node.name)) node = node.parent;
+    while (node && node !== consoleModel && !['throttleLever', 'mixtureLever', 'flapLever'].includes(node.name)) node = node.parent;
     if (node?.name === 'throttleLever') {
       throttleSetting = Math.min(1, throttleSetting + 0.1);
       log(`Throttle set to ${Math.round(throttleSetting * 100)}%.`);
+      return;
+    }
+    if (node?.name === 'mixtureLever') {
+      mixtureSetting = mixtureSetting > 0 ? 0 : 1;
+      log(`Mixture ${mixtureSetting > 0 ? 'FULL RICH' : 'IDLE CUTOFF'}.`);
       return;
     }
     if (node?.name === 'flapLever') {
@@ -629,7 +634,8 @@ function readFlightControls() {
   return { pitch, roll, yaw, trim };
 }
 
-let throttleSetting = 0;\n let mixtureSetting = 1;
+let throttleSetting = 0;
+let mixtureSetting = 1;
 function updateThrottle(dt) {
   if (keys.has('shift')) throttleSetting = Math.min(1, throttleSetting + dt * 0.5);
   if (keys.has('control')) throttleSetting = Math.max(0, throttleSetting - dt * 0.5);
