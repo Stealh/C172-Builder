@@ -53,7 +53,7 @@ export const C172 = {
       requires: ['fuselage'], pos: [0, -1.15, -3.6], size: [1.2, 1.2, 0.2], color: 0x666666,
       desc: 'Bolts the engine to the firewall. Must be in place before the engine.' },
     { id: 'engine', name: 'Lycoming O-320 engine (four cylinders)', cat: 'Powerplant', weight: 240, arm: -15,
-      requires: ['engine_mount'], pos: [0, -0.98, -3.45], size: [0.9, 0.9, 1.4], cyl: true, color: 0x8a8f99,
+      requires: ['engine_mount'], pos: [0, -1.12, -3.45], size: [0.9, 0.9, 1.4], cyl: true, color: 0x8a8f99,
       desc: 'Horizontally opposed four-cylinder engine. Needs fuel, oil, ignition and air to run.' },
     { id: 'oil_system', name: 'Oil sump, filter and lines', cat: 'Powerplant', weight: 10, arm: -12,
       requires: ['engine'], pos: [0, -1.85, -4.0], size: [0.6, 0.3, 0.6], color: 0x3a3a3a,
@@ -71,10 +71,10 @@ export const C172 = {
       requires: ['engine', 'battery'], pos: [-0.5, -1.45, -3.8], size: [0.3, 0.3, 0.3], color: 0x555555,
       desc: 'Turns the engine over. Needs the battery and master switch.' },
     { id: 'propeller', name: 'Two-blade fixed-pitch propeller', cat: 'Powerplant', weight: 25, arm: -30,
-      requires: ['engine'], pos: [0, -1.15, -3.85], size: [2.0, 0.15, 0.05], color: 0x2a2a2a,
+      requires: ['engine'], pos: [0, -1.15, -4.05], size: [2.0, 0.15, 0.05], color: 0x2a2a2a,
       desc: 'Converts engine power into thrust. Must be attached to the crankshaft.' },
     { id: 'spinner', name: 'Propeller spinner', cat: 'Powerplant', weight: 3, arm: -32,
-      requires: ['propeller'], pos: [0, -1.15, -3.85], size: [0.52, 0.52, 0.43], cyl: true, color: 0xdddddd,
+      requires: ['propeller'], pos: [0, -1.05, -4.05], size: [0.52, 0.52, 0.43], cyl: true, color: 0xdddddd,
       desc: 'Cosmetic and streamlining cone on the prop hub.' },
 
     // ---------- Landing gear ----------
