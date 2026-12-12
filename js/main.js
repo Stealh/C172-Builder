@@ -632,7 +632,8 @@ function frame(now) {
   } else {
     updateThrottle(dt);
     const groundFt = world.heightAt(flight.px, flight.pz) / FT_M;
-    const snap = flight.update(dt, { ...readFlightControls(), throttle: throttleSetting }, flapsDown, groundFt);
+    const flightControls = readFlightControls();
+    const snap = flight.update(dt, { ...flightControls, throttle: throttleSetting }, flapsDown, groundFt);
 
     aircraftGroup.rotation.order = 'YXZ';
     aircraftGroup.position.set(snap.px, AIRCRAFT_Y + snap.msl * FT_M, snap.pz);
@@ -642,6 +643,35 @@ function frame(now) {
 
     const prop = models.get('propeller');
     if (prop && snap.engineRunning) prop.rotation.z += dt * (30 + 60 * snap.throttle);
+
+    // Physical cockpit controls mirror the live flight inputs.
+    const yokePivot = models.get('control_yoke')?.getObjectByName('yokePivot');
+    if (yokePivot) {
+      yokePivot.rotation.x = -flightControls.pitch * 0.22;
+      yokePivot.rotation.z = -flightControls.roll * 0.34;
+    }
+    const throttleLever = models.get('throttle_console')?.getObjectByName('throttleLever');
+    if (throttleLever) throttleLever.rotation.x = -0.15 - throttleSetting * 0.75;
+    const flapLever = models.get('throttle_console')?.getObjectByName('flapLever');
+    if (flapLever) flapLever.rotation.x = flapsDown ? -0.48 : 0.12;
+    const pedals = models.get('rudder_pedals');
+    if (pedals) {
+      const leftPedal = pedals.getObjectByName('leftPedal');
+      const rightPedal = pedals.getObjectByName('rightPedal');
+      if (leftPedal) leftPedal.rotation.x = flightControls.yaw * 0.22;
+      if (rightPedal) rightPedal.rotation.x = -flightControls.yaw * 0.22;
+    }
+    const panel = models.get('cockpit_panel');
+    if (panel) {
+      const needle = (name, value) => { const n = panel.getObjectByName('needle_' + name); if (n) n.rotation.z = value; };
+      needle('airspeed', -2.35 + THREE.MathUtils.clamp(snap.speed / 160, 0, 1) * 4.7);
+      needle('attitude', -THREE.MathUtils.clamp(snap.pitch / 30, -1, 1) * 1.8);
+      needle('altitude', (snap.msl % 1000) / 1000 * Math.PI * 2);
+      needle('verticalSpeed', THREE.MathUtils.clamp(snap.vs / 2000, -1, 1) * 2.2);
+      needle('heading', -THREE.MathUtils.degToRad(snap.heading));
+      needle('turn', THREE.MathUtils.clamp(snap.roll / 45, -1, 1) * 1.5);
+      needle('engine', throttleSetting * 2.2 - 1.1);
+    }
 
     const fwd = new THREE.Vector3(0, 0, -1).applyEuler(aircraftGroup.rotation);
     if (cameraMode === 'chase') {
@@ -666,18 +696,6 @@ function frame(now) {
     if (cameraMode !== 'orbit' && (look.yaw || look.pitch)) {
       camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, 'YXZ')));
     }
-
-    $('iasValue').textContent = snap.speed.toFixed(0);
-    $('iasSub').textContent = `STALL ${flight.stallSpeed(flapsDown).toFixed(0)} KT`;
-    $('altValue').textContent = Math.round(snap.altitude).toLocaleString('en-US');
-    $('altSub').textContent = `${Math.round(snap.msl).toLocaleString('en-US')} FT MSL`;
-    $('vsValue').textContent = `${snap.vs >= 0 ? '+' : ''}${Math.round(snap.vs).toLocaleString('en-US')}`;
-    $('hdgValue').textContent = String(Math.round(snap.heading + 360) % 360).padStart(3, '0');
-    $('pitchValue').textContent = `${snap.pitch >= 0 ? '+' : ''}${snap.pitch.toFixed(1)}°`;
-    $('bankValue').textContent = `${snap.roll >= 0 ? '+' : ''}${snap.roll.toFixed(1)}°`;
-    $('horizonPlane').style.transform = `rotate(${-snap.roll}deg) translateY(${THREE.MathUtils.clamp(snap.pitch * 2.2, -28, 28)}px)`;
-    $('throttleValue').textContent = `${Math.round(throttleSetting * 100)}%`;
-    $('fuelValue').textContent = `${Math.round(snap.fuel)} LB`;
 
     $('iasValue').textContent = snap.speed.toFixed(0);
     $('iasSub').textContent = `STALL ${flight.stallSpeed(flapsDown).toFixed(0)} KT`;
