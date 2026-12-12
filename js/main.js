@@ -432,8 +432,30 @@ $('toFly').onclick = () => {
 // offset that is applied on top of the chase, cockpit or orbit camera.
 const look = { yaw: 0, pitch: 0 };
 renderer.domElement.addEventListener('click', () => {
-  if (mode === 'walk' && !lock.isLocked) lock.lock();
-  if (mode === 'fly' && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock();
+  if (mode === 'walk' && !lock.isLocked) { lock.lock(); return; }
+  if (mode !== 'fly') return;
+  if (document.pointerLockElement !== renderer.domElement) { renderer.domElement.requestPointerLock(); return; }
+  if (cameraMode !== 'cockpit') return;
+
+  // Click the installed console levers while looking at them in cockpit view.
+  ray.setFromCamera(centre, camera);
+  const consoleModel = models.get('throttle_console');
+  if (!consoleModel) return;
+  const hits = ray.intersectObject(consoleModel, true);
+  for (const hit of hits) {
+    let node = hit.object;
+    while (node && node !== consoleModel && !['throttleLever', 'flapLever'].includes(node.name)) node = node.parent;
+    if (node?.name === 'throttleLever') {
+      throttleSetting = Math.min(1, throttleSetting + 0.1);
+      log(`Throttle set to ${Math.round(throttleSetting * 100)}%.`);
+      return;
+    }
+    if (node?.name === 'flapLever') {
+      flapsDown = !flapsDown;
+      log(`Flaps ${flapsDown ? 'down' : 'up'}.`);
+      return;
+    }
+  }
 });
 document.addEventListener('mousemove', e => {
   if (mode !== 'fly' || document.pointerLockElement !== renderer.domElement) return;
