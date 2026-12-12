@@ -357,8 +357,40 @@ const BUILDERS = {
     cyl(0.03, 0.03, 0.08, std(BLACK), 0.1, 0.22, 0, 'y'),
   ),
 
-  seat_pilot: () => xp('seat_pilot', cockpitMat()),
-  seat_copilot: () => xp('seat_copilot', cockpitMat()),
+  cockpit_panel: () => {
+    const panel = group(box(1.48, 0.56, 0.13, std(0x34383d, 0.72, 0.32)));
+    panel.name = 'cockpitPanel';
+    const dial = (x, y, name) => {
+      const g = group(); g.position.set(x, y, 0.078);
+      g.add(cyl(0.092, 0.092, 0.018, std(0x101820, 0.38, 0.35), 0, 0, 0, 'z', 28));
+      g.add(new THREE.Mesh(new THREE.TorusGeometry(0.096, 0.009, 8, 28), std(0xb7bdc3, 0.3, 0.75)));
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.079, 28), std(0xd8dedf, 0.65, 0.05)); face.position.z = 0.011; g.add(face);
+      for (let i = 0; i < 9; i++) { const angle = -Math.PI * 0.82 + i * (Math.PI * 1.64 / 8); const tick = box(0.006, 0.018, 0.003, std(0x202326)); tick.position.set(Math.sin(angle) * 0.064, Math.cos(angle) * 0.064, 0.014); tick.rotation.z = -angle; g.add(tick); }
+      const needle = box(0.006, 0.056, 0.006, std(0xc7352d, 0.4, 0.2)); needle.position.set(0, 0.027, 0.02); needle.name = 'needle_' + name; g.add(needle);
+      g.add(cyl(0.012, 0.012, 0.009, std(0x25292e), 0, 0, 0.022, 'z', 12)); panel.add(g);
+    };
+    dial(-0.49, 0.13, 'airspeed'); dial(-0.17, 0.13, 'attitude'); dial(0.17, 0.13, 'altitude'); dial(0.49, 0.13, 'verticalSpeed');
+    dial(-0.33, -0.17, 'heading'); dial(0.0, -0.17, 'turn'); dial(0.33, -0.17, 'engine');
+    return panel;
+  },
+  control_yoke: () => {
+    const root = group(); const pivot = group(); pivot.name = 'yokePivot';
+    pivot.add(new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.025, 10, 36), std(0x202326, 0.48, 0.35)));
+    pivot.add(cyl(0.055, 0.055, 0.055, std(0x3e444a), 0, 0, 0, 'z', 16));
+    pivot.add(rod([0, -0.02, 0], [0, -0.32, -0.12], 0.035, std(0x555b61, 0.4, 0.65)));
+    pivot.position.set(0, 0.12, 0.02); root.add(pivot); return root;
+  },
+  throttle_console: () => {
+    const root = group(box(0.36, 0.12, 0.46, std(0x25282b), 0, 0, 0));
+    const throttle = group(); throttle.name = 'throttleLever'; throttle.add(rod([0, 0.02, 0], [0, 0.27, -0.04], 0.018, std(0xb8bec4, 0.35, 0.75))); throttle.add(cyl(0.045, 0.045, 0.07, std(0x202326), 0, 0.29, -0.04, 'y', 16)); throttle.position.set(-0.07, 0.06, -0.04); root.add(throttle);
+    const flap = group(); flap.name = 'flapLever'; flap.add(rod([0, 0.02, 0], [0, 0.2, 0.02], 0.014, std(0xb8bec4, 0.35, 0.75))); flap.add(cyl(0.027, 0.027, 0.05, std(0xc43b31), 0, 0.21, 0.02, 'y', 12)); flap.position.set(0.09, 0.06, 0.08); root.add(flap); return root;
+  },
+  rudder_pedals: () => {
+    const root = group(); root.add(rod([-0.25, 0.02, 0.05], [0.25, 0.02, 0.05], 0.018, std(0x777d83, 0.4, 0.7)));
+    for (const x of [-0.2, 0.2]) { const pedal = group(box(0.16, 0.045, 0.07, std(0x555b61), x, 0.04, 0)); pedal.name = x < 0 ? 'leftPedal' : 'rightPedal'; root.add(pedal); } return root;
+  },
+  seat_pilot: () => group(box(0.46, 0.12, 0.46, std(LEATHER), 0, -0.18, 0), box(0.46, 0.48, 0.12, std(LEATHER), 0, 0.08, 0.16), box(0.5, 0.08, 0.5, std(STEEL), 0, -0.28, 0)),
+  seat_copilot: () => group(box(0.46, 0.12, 0.46, std(LEATHER), 0, -0.18, 0), box(0.46, 0.48, 0.12, std(LEATHER), 0, 0.08, 0.16), box(0.5, 0.08, 0.5, std(STEEL), 0, -0.28, 0)),
 
   pitot_tube: () => group(
     cyl(0.02, 0.02, 0.6, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 10),
@@ -410,8 +442,8 @@ const NO_MODEL = new Set([
   'engine_mount', 'oil_system', 'carburetor', 'magnetos', 'alternator', 'starter', 'fuel_lines', 'battery', 'fuel_selector',
   // the X-Plane gear replaces the procedural wheels
   'wheels',
-  // Cockpit interior and seats temporarily disabled.
-  'fuselage_cabin', 'seat_pilot', 'seat_copilot', 'wing_struts',
+  // Cabin interior is part of the fuselage mesh; modular cockpit furniture is built separately.
+  'fuselage_cabin', 'wing_struts',
 ]);
 
 export function buildPartModel(part) {
