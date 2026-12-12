@@ -544,7 +544,8 @@ function readFlightControls() {
   const pitch = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
   const roll = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
   const yaw = (keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0);
-  return { pitch, roll, yaw };
+  const trim = (keys.has('t') ? 1 : 0) - (keys.has('g') ? 1 : 0);
+  return { pitch, roll, yaw, trim };
 }
 
 let throttleSetting = 0;
