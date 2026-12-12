@@ -83,9 +83,6 @@ export class Flight {
       this.engineRunning = false;
       this.warnings.push('Engine quit: no ignition.');
     }
-    if (!a.has('cowling') && this.airborne) {
-      this.warnings.push('Loud rattle: cowling missing or loose.');
-    }
     if (!a.has('alternator') && this.engineRunning) {
       this.warnings.push('Alternator not charging. Battery draining.');
     }
@@ -124,7 +121,7 @@ export class Flight {
     }
 
     // Yaw / turn: rudder does the work, roll adds bank turn
-    const hasRudder = a.has('rudder') && a.has('rudder_pedals');
+    const hasRudder = a.has('rudder');
     const yawRate = (hasRudder ? controls.yaw * 12 : 0) + (this.airborne ? this.roll * 0.15 : 0);
     this.heading = (this.heading + yawRate * (this.speed / 100) * dt + 360) % 360;
 

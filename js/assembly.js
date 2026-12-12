@@ -85,7 +85,7 @@ export class Assembly {
     const needed = [
       'engine', 'engine_mount', 'propeller', 'oil_system', 'carburetor', 'magnetos',
       'fuel_tank_left', 'fuel_tank_right', 'fuel_selector', 'fuel_lines',
-      'battery', 'master_switch', 'throttle_quadrant', 'starter',
+      'battery', 'starter',
     ];
     const missing = needed.filter(id => !this.installed.has(id)).map(id => this.byId.get(id).name);
     const problems = [];
@@ -97,11 +97,9 @@ export class Assembly {
   flightCheck() {
     const needed = [
       'fuselage', 'wing_left', 'wing_right', 'stabilizer', 'fin', 'rudder', 'elevators',
-      'ailerons', 'wing_struts', 'gear_nose', 'gear_main', 'wheels', 'cowling', 'engine',
+      'ailerons', 'wing_struts', 'gear_nose', 'gear_main', 'wheels', 'engine',
       'propeller', 'fuel_tank_left', 'fuel_tank_right', 'fuel_selector', 'fuel_lines',
-      'alternator', 'battery', 'master_switch', 'seat_pilot', 'yoke', 'rudder_pedals',
-      'instrument_panel', 'airspeed', 'altimeter', 'attitude', 'tachometer',
-      'pitot_tube', 'static_port', 'throttle_quadrant',
+      'alternator', 'battery', 'seat_pilot', 'pitot_tube', 'static_port',
     ];
     const missing = needed.filter(id => !this.installed.has(id)).map(id => this.byId.get(id).name);
     const problems = [];

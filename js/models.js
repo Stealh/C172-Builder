@@ -273,12 +273,8 @@ function fuelTank() {
 // Parts whose interior or cowl geometry now comes from the X-Plane cockpit and engine models.
 // They stay in the checklist and the game logic, but have no mesh of their own.
 const NO_MODEL = new Set([
-  // cockpit and cowl: covered by the X-Plane cockpit and engine models
-  'cowling', 'yoke', 'rudder_pedals', 'throttle_quadrant', 'flap_lever', 'instrument_panel',
-  'airspeed', 'altimeter', 'attitude', 'tachometer', 'com_radio', 'master_switch',
-  // engine bay and fuel and electrical parts: covered by the X-Plane engine and cockpit models
-  'engine_mount', 'oil_system', 'carburetor', 'magnetos', 'alternator', 'starter', 'fuel_lines',
-  'battery', 'fuel_selector',
+  // engine bay, fuel and electrical parts: covered by the X-Plane engine and cockpit models
+  'engine_mount', 'oil_system', 'carburetor', 'magnetos', 'alternator', 'starter', 'fuel_lines', 'battery', 'fuel_selector',
 ]);
 
 export function buildPartModel(part) {
