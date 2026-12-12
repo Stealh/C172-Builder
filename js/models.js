@@ -181,48 +181,51 @@ function fallback(part) {
 
 const BUILDERS = {
   fuselage: () => {
-    // Open-top shell: the wall is missing over the cabin so the interior is visible.
+    // Body of revolution with a C172-style profile: deep cabin, rounded cowl, tapering tail cone.
+    // Profile is [radius, distance aft of the nose] from the cowl to the tail; axis runs along z.
+    const profile = [
+      [0.44, -4.0], [0.6, -3.6], [0.66, -3.0], [0.68, -2.2], [0.67, -1.2],
+      [0.64, -0.2], [0.58, 0.6], [0.48, 1.4], [0.36, 2.2], [0.25, 3.1], [0.13, 4.0],
+    ].map(([r, z]) => new THREE.Vector2(r, -z));
+    // Leave the top of the cabin open so the cockpit and seats can be seen.
+    // Lathe angle 0 is the top of the body, so the open gap is centred on it.
     const gap = 1.5;
-    const thetaStart = Math.PI - gap / 2;
-    const thetaLength = Math.PI * 2 - gap;
-    const shellGeo = new THREE.CylinderGeometry(0.5, 0.85, 8, 40, 1, true, thetaStart, thetaLength);
-    shellGeo.rotateX(Math.PI / 2);
-    const shell = mesh(shellGeo, std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide }));
+    const bodyGeo = new THREE.LatheGeometry(profile, 48, gap / 2, Math.PI * 2 - gap);
+    bodyGeo.rotateX(-Math.PI / 2); // lathe axis (y) becomes the aircraft's length (z)
+    const body = mesh(bodyGeo, std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide }));
 
-    // Interior trim: a skin just inside the cabin walls, from the firewall to the aft bulkhead
-    const trimGeo = new THREE.CylinderGeometry(0.53, 0.78, 5.7, 40, 1, true, thetaStart, thetaLength);
-    trimGeo.rotateX(Math.PI / 2);
-    const trim = mesh(trimGeo, std(0x3b3f46, 0.9, 0, { side: THREE.BackSide }), 0, 0, -0.95);
-
-    const stripes = [1, -1].map(s => box(0.02, 0.14, 6.2, std(BLUE), 0.73 * s, -0.12, 0.3));
-    const carpet = box(1.2, 0.03, 5.7, std(0x35404f, 0.95), 0, -0.4, -0.95);
+    // Cabin floor and interior, shown through the open top
+    const carpet = box(1.2, 0.03, 5.6, std(0x35404f, 0.95), 0, -0.4, -0.9);
     const centreConsole = box(0.2, 0.28, 1.1, std(0x2a2c30, 0.7, 0.2), 0, -0.25, -0.9);
-    const firewall = box(1.5, 1.3, 0.05, std(0x6b6f76, 0.7, 0.4), 0, 0.05, -3.9);
-    const aftBulkhead = box(1.2, 0.9, 0.05, std(PAINT, 0.6), 0, 0.1, 1.9);
+    const firewall = box(1.4, 1.2, 0.05, std(0x6b6f76, 0.7, 0.4), 0, 0.0, -3.7);
+    const aftBulkhead = box(1.1, 0.9, 0.05, std(PAINT, 0.6), 0, 0.05, 1.9);
     const rearSeats = [-0.5, 0.5].map(x => { const s = seat(); s.position.set(x, -0.5, 0.95); return s; });
 
+    // Stripe along the cabin side, following the fuselage curve
+    const stripes = [1, -1].map(s => box(0.02, 0.12, 5.8, std(BLUE), 0.66 * s, -0.12, 0.2));
+
     const sideWindows = [];
-    for (const z of [-2.7, -1.8, -0.9, 0.0, 0.9]) {
+    for (const z of [-2.6, -1.7, -0.8, 0.1, 1.0]) {
       for (const s of [1, -1]) {
-        sideWindows.push(box(0.02, 0.38, 0.72, glass(), 0.78 * s, 0.22, z));
-        sideWindows.push(box(0.03, 0.42, 0.05, std(PAINT, 0.5), 0.8 * s, 0.22, z + 0.38));
+        sideWindows.push(box(0.02, 0.36, 0.7, glass(), 0.645 * s, 0.22, z));
+        sideWindows.push(box(0.03, 0.4, 0.05, std(PAINT, 0.5), 0.66 * s, 0.22, z + 0.36));
       }
     }
     // Pilot's door outline on the right side
     const door = [
-      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.8, 0.65, -1.85),
-      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.8, -0.35, -1.85),
-      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.8, 0.15, -2.8),
-      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.8, 0.15, -0.9),
+      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.66, 0.6, -1.8),
+      box(0.02, 0.04, 1.9, std(PAINT, 0.5), 0.66, -0.35, -1.8),
+      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.66, 0.13, -2.75),
+      box(0.02, 1.0, 0.04, std(PAINT, 0.5), 0.66, 0.13, -0.85),
     ];
 
-    // Windshield and its frame, raked back over the instrument panel
-    const windshield = box(1.4, 0.6, 0.02, glass(), 0, 0.5, -2.5);
+    // Windshield, raked back over the instrument panel, with its frame
+    const windshield = box(1.3, 0.6, 0.02, glass(), 0, 0.5, -2.5);
     windshield.rotation.x = -0.6;
-    const frameBar = box(1.45, 0.05, 0.05, std(PAINT, 0.5), 0, 0.82, -2.45);
+    const frameBar = box(1.35, 0.05, 0.05, std(PAINT, 0.5), 0, 0.84, -2.45);
 
-    return group(shell, trim, ...stripes, carpet, centreConsole, firewall, aftBulkhead,
-      ...rearSeats, ...sideWindows, ...door, windshield, frameBar);
+    return group(body, carpet, centreConsole, firewall, aftBulkhead,
+      ...rearSeats, ...stripes, ...sideWindows, ...door, windshield, frameBar);
   },
 
   wing_left: wing(-1),
