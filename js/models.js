@@ -239,14 +239,18 @@ const BUILDERS = {
     return group(b1, b2);
   },
 
-  // Pointed spinner cone: the base sits inside the nose cap at the origin and the tip points forward (-z).
+  // Spinner centred on the propeller flange. The broad aft rim covers the hub,
+  // then the profile tapers smoothly forward along -z to a rounded point.
   spinner: () => {
-    const profile = [[0.24, -0.04], [0.24, 0], [0.23, 0.04], [0.19, 0.12], [0.13, 0.23], [0.07, 0.32],
-      [0.025, 0.39], [0, 0.42]].map(([r, h]) => new THREE.Vector2(r, h));
-    const geo = new THREE.LatheGeometry(profile, 40);
+    const profile = [
+      [0.255, 0.0], [0.255, 0.025], [0.245, 0.055], [0.225, 0.09],
+      [0.19, 0.15], [0.145, 0.22], [0.095, 0.30], [0.045, 0.37], [0.012, 0.415], [0, 0.425],
+    ].map(([r, h]) => new THREE.Vector2(r, h));
+    const geo = new THREE.LatheGeometry(profile, 48);
     geo.rotateX(-Math.PI / 2);
-    const cone = new THREE.Mesh(geo, std(PAINT, 0.4, 0.2));
+    const cone = new THREE.Mesh(geo, std(PAINT, 0.38, 0.22));
     cone.castShadow = true;
+    cone.receiveShadow = true;
     return group(cone);
   },
 
