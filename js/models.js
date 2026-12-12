@@ -89,7 +89,7 @@ const XP = new Map();
 const TEX = {};
 const XP_PARTS = ['fuselage', 'fuselage_centre', 'fuselage_cabin', 'fin', 'wing_left', 'wing_right',
   'stabilizer', 'gear_nose', 'gear_main', 'seat_pilot', 'seat_copilot', 'engine', 'propeller'];
-const XP_TEXTURES = ['fuselage', 'wings'];
+const XP_TEXTURES = ['fuselage', 'wings', 'cockpit', 'engine'];
 
 function parseIndexed(buf) {
   const view = new DataView(buf);
@@ -139,6 +139,12 @@ const wingMat = () => new THREE.MeshStandardMaterial({
   roughness: 0.5, metalness: 0.1,
 });
 
+// Cabin and seats use the X-Plane cockpit colour map; the engine uses its own colour map.
+const textureMat = (name, fallbackColour) => new THREE.MeshStandardMaterial({
+  color: TEX[name] ? 0xffffff : fallbackColour, map: TEX[name] ?? null, roughness: 0.6, metalness: 0.15,
+});
+const cockpitMat = () => textureMat('cockpit', 0x3a3d42);
+
 // One X-Plane part as a mesh with flat normals. Falls back to a small block if the asset is missing.
 function xp(name, material) {
   const g = XP.get(name);
@@ -156,7 +162,7 @@ const BUILDERS = {
   fuselage: () => group(
     ...xp('fuselage', airframeMat()).children,
     ...xp('fuselage_centre', wingMat()).children,
-    ...xp('fuselage_cabin', std(0xd8d4cc, 0.7, 0.05)).children,
+    ...xp('fuselage_cabin', cockpitMat()).children,
   ),
 
   wing_left: () => xp('wing_left', wingMat()),
@@ -201,7 +207,7 @@ const BUILDERS = {
     rod([0.6, -0.6, 0], [-0.6, 0.6, 0], 0.025, std(STEEL, 0.5, 0.7)),
   ),
 
-  engine: () => xp('engine', std(0x6f747c, 0.6, 0.4)),
+  engine: () => xp('engine', textureMat('engine', 0x6f747c)),
 
   oil_system: () => group(
     box(0.5, 0.22, 0.5, std(DARK, 0.7, 0.4)),
@@ -269,8 +275,8 @@ const BUILDERS = {
     cyl(0.03, 0.03, 0.08, std(BLACK), 0.1, 0.22, 0, 'y'),
   ),
 
-  seat_pilot: () => xp('seat_pilot', std(LEATHER, 0.85)),
-  seat_copilot: () => xp('seat_copilot', std(LEATHER, 0.85)),
+  seat_pilot: () => xp('seat_pilot', cockpitMat()),
+  seat_copilot: () => xp('seat_copilot', cockpitMat()),
 
   pitot_tube: () => group(
     cyl(0.02, 0.02, 0.6, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 10),
