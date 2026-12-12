@@ -118,7 +118,7 @@ export const C172 = {
       requires: ['cockpit_panel'], pos: [0.48, -0.88, -2.65], size: [0.36, 0.18, 0.48], color: 0x25282b,
       desc: 'Throttle and flap levers move with the flight controls.' },
     { id: 'rudder_pedals', name: 'Rudder pedals', cat: 'Cockpit', weight: 5, arm: 42,
-      requires: ['fuselage'], pos: [0, -1.22, -1.55], size: [0.72, 0.16, 0.3], color: 0x777777,
+      requires: ['fuselage'], pos: [0, -1.22, -2.05], size: [0.72, 0.16, 0.3], color: 0x777777,
       desc: 'Pedals animate with left and right rudder input.' },
     { id: 'seat_pilot', name: 'Pilot seat', cat: 'Cockpit', weight: 20, arm: 37,
       requires: ['fuselage'], pos: [-0.24, -1.07, -1.77], size: [0.5, 0.6, 0.5], color: 0x2b2b2b,
