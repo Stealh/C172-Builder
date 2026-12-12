@@ -74,7 +74,7 @@ export const C172 = {
       requires: ['engine'], pos: [0, -1.15, -3.85], size: [2.0, 0.15, 0.05], color: 0x2a2a2a,
       desc: 'Converts engine power into thrust. Must be attached to the crankshaft.' },
     { id: 'spinner', name: 'Propeller spinner', cat: 'Powerplant', weight: 3, arm: -32,
-      requires: ['propeller'], pos: [0, -1.15, -3.75], size: [0.5, 0.5, 0.42], cyl: true, color: 0xdddddd,
+      requires: ['propeller'], pos: [0, -1.15, -3.85], size: [0.52, 0.52, 0.43], cyl: true, color: 0xdddddd,
       desc: 'Cosmetic and streamlining cone on the prop hub.' },
 
     // ---------- Landing gear ----------
