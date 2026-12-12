@@ -251,8 +251,8 @@ const BUILDERS = {
     box(2.0, 0.04, 0.35, std(0xdcdcd6, 0.5), 1.6, 0, 0.1),
   ),
   wing_struts: () => group(
-    rod([2.6, 0.5, 0], [0.9, -0.6, 0], 0.03, std(CHROME, 0.3, 0.8)),
-    rod([-2.6, 0.5, 0], [-0.9, -0.6, 0], 0.03, std(CHROME, 0.3, 0.8)),
+    rod([2.6, 0.25, 0], [0.9, -0.9, 0], 0.03, std(CHROME, 0.3, 0.8)),
+    rod([-2.6, 0.25, 0], [-0.9, -0.9, 0], 0.03, std(CHROME, 0.3, 0.8)),
   ),
 
   engine_mount: () => group(
@@ -265,23 +265,25 @@ const BUILDERS = {
   ),
   engine: () => {
     const parts = [
-      box(0.9, 0.55, 0.9, std(0x5c6066, 0.6, 0.4)),           // crankcase
+      box(0.6, 0.4, 0.6, std(0x5c6066, 0.6, 0.4)),            // crankcase
       box(0.5, 0.2, 0.6, std(DARK, 0.6, 0.5), 0, -0.42, 0),   // oil sump
       box(0.3, 0.25, 0.3, std(0x222222), 0, 0.45, 0),         // air intake
       cyl(0.09, 0.09, 0.12, std(0x3a3d42, 0.5, 0.6), 0, 0.5, -0.5, 'z'), // carb air cleaner
     ];
-    for (const [x, y] of [[-0.5, 0.22], [0.5, 0.22], [-0.5, -0.22], [0.5, -0.22]]) {
-      parts.push(cyl(0.13, 0.13, 0.6, std(0x7a7f87, 0.5, 0.6), x, y, -0.22, 'z'));   // barrel
-      parts.push(cyl(0.17, 0.15, 0.18, std(0x8a8f97, 0.5, 0.6), x, y, -0.55, 'z'));  // head
+    for (const [x, y] of [[-0.34, 0.16], [0.34, 0.16], [-0.34, -0.16], [0.34, -0.16]]) {
+      parts.push(cyl(0.1, 0.1, 0.6, std(0x7a7f87, 0.5, 0.6), x, y, -0.22, 'z'));     // barrel
+      parts.push(cyl(0.13, 0.11, 0.18, std(0x8a8f97, 0.5, 0.6), x, y, -0.55, 'z'));  // head
       parts.push(box(0.2, 0.06, 0.2, std(0x2c2f34, 0.6, 0.5), x, y + 0.14, -0.3));    // valve cover
       for (const z of [-0.05, -0.17, -0.29, -0.41, -0.53]) {
-        parts.push(cyl(0.22, 0.22, 0.02, std(0x6a6e75, 0.6, 0.5), x, y, z, 'z', 24)); // cooling fins
+        parts.push(cyl(0.16, 0.16, 0.02, std(0x6a6e75, 0.6, 0.5), x, y, z, 'z', 24)); // cooling fins
       }
     }
     for (const x of [-0.5, 0.5]) {
-      parts.push(tube([[x, -0.45, -0.1], [x * 1.1, -0.55, -0.55], [x * 1.2, -0.4, -0.8]], 0.035, std(0x2e2e2e, 0.7)));
+      parts.push(tube([[x, -0.3, -0.1], [x * 1.1, -0.38, -0.5], [x * 1.2, -0.3, -0.7]], 0.03, std(0x2e2e2e, 0.7)));
     }
-    return group(...parts);
+    const inner = group(...parts);
+    inner.position.z = 0.6; // pull the engine forward so its nose sits inside the cowl
+    return group(inner);
   },
   oil_system: () => group(
     box(0.5, 0.22, 0.5, std(DARK, 0.7, 0.4)),
@@ -303,13 +305,16 @@ const BUILDERS = {
   ),
   starter: () => group(cyl(0.1, 0.1, 0.25, std(METAL, 0.4, 0.7), 0, 0, 0, 'z', 20)),
   cowling: () => {
-    // Nose cowl: rounded at the front, open at the back where it meets the firewall.
-    const cowlGeo = new THREE.CylinderGeometry(0.75, 0.92, 1.25, 32, 1, true);
-    cowlGeo.rotateX(Math.PI / 2);
-    const cowl = mesh(cowlGeo, std(PAINT, 0.4, 0.2, { side: THREE.DoubleSide }));
-    const stripe = cyl(0.93, 0.93, 0.05, std(BLUE), 0, 0, -0.5, 'z', 32);
-    const lip = mesh(new THREE.TorusGeometry(0.92, 0.03, 8, 32), std(PAINT, 0.4, 0.2), 0, 0, -0.6);
-    return group(cowl, stripe, lip);
+    // Nose cowl sized to the fuselage nose. Local origin is the mounting point, so the cowl runs
+    // from just ahead of it (-z) back to the cabin (+z), closed at the nose and open at the back.
+    const profile = [
+      [0.0, -0.22], [0.3, -0.22], [0.44, -0.12], [0.55, 0.1], [0.62, 0.45], [0.66, 0.85], [0.66, 1.2],
+    ].map(([r, z]) => new THREE.Vector2(r, -z));
+    const geo = new THREE.LatheGeometry(profile, 40);
+    geo.rotateX(-Math.PI / 2);
+    const cowl = mesh(geo, std(PAINT, 0.4, 0.2, { side: THREE.DoubleSide }));
+    const stripe = cyl(0.67, 0.67, 0.05, std(BLUE), 0, 0, 0.55, 'z', 40);
+    return group(cowl, stripe);
   },
   propeller: () => group(
     cyl(0.1, 0.12, 0.25, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 16),
