@@ -1,122 +1,28 @@
 // main.js
-// Rendering, UI wiring, and the game loop. Logic lives in parts.js, assembly.js and flight.js.
+// Scene setup, first-person hangar controls, picking up and installing parts,
+// and the flight mode. Game rules live in parts.js, assembly.js and flight.js.
 
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { C172 } from './parts.js';
 import { Assembly } from './assembly.js';
 import { Flight } from './flight.js';
+import { buildPartModel } from './models.js';
+import { buildHangar } from './hangar.js';
 
-// ---------- Aircraft registry: add new aircraft here later ----------
-const AIRCRAFT = { [C172.id]: C172 };
-const aircraft = AIRCRAFT.c172;
+// ---------- Game state ----------
+const aircraft = C172;
 const asm = new Assembly(aircraft);
 const flight = new Flight(asm);
+const partById = new Map(aircraft.parts.map(p => [p.id, p]));
 
-// ---------- Scene ----------
-const viewEl = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(window.devicePixelRatio);
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-viewEl.appendChild(renderer.domElement);
+const AIRCRAFT_Y = 2.15;   // wheel contact height above the hangar floor
+const EYE_HEIGHT = 1.7;
+const PICK_RANGE = 2.8;    // metres
+const WALK_SPEED = 2.6;    // metres per second
+const PLAYER_RADIUS = 0.4;
+const SAVE_KEY = 'c172-build-v2';
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x2a2e35);
-scene.fog = new THREE.Fog(0x2a2e35, 40, 120);
-
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 500);
-camera.position.set(9, 5, 9);
-
-const orbit = new OrbitControls(camera, renderer.domElement);
-orbit.target.set(0, 0.5, 0);
-orbit.enableDamping = true;
-
-scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, 0.9));
-const sun = new THREE.DirectionalLight(0xfff2dd, 1.1);
-sun.position.set(6, 12, 4);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -15; sun.shadow.camera.right = 15;
-sun.shadow.camera.top = 15; sun.shadow.camera.bottom = -15;
-scene.add(sun);
-
-// Hangar floor
-const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(60, 60),
-  new THREE.MeshStandardMaterial({ color: 0x5a5d63, roughness: 0.9 })
-);
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -2.2;
-floor.receiveShadow = true;
-scene.add(floor);
-
-// Simple runway/hangar markings for taxi reference
-const runway = new THREE.Mesh(
-  new THREE.PlaneGeometry(6, 200),
-  new THREE.MeshStandardMaterial({ color: 0x33363a })
-);
-runway.rotation.x = -Math.PI / 2;
-runway.position.set(0, -2.19, 0);
-runway.visible = false;
-scene.add(runway);
-
-// Aircraft group (all installed parts are children)
-const aircraftGroup = new THREE.Group();
-scene.add(aircraftGroup);
-const meshes = new Map();
-
-function buildMesh(part) {
-  let geo;
-  if (part.cyl) {
-    geo = new THREE.CylinderGeometry(part.size[0] / 2, part.size[0] / 2, part.size[2], 16);
-    geo.rotateX(Math.PI / 2);
-  } else {
-    geo = new THREE.BoxGeometry(...part.size);
-  }
-  const mat = new THREE.MeshStandardMaterial({ color: part.color, roughness: 0.6, metalness: 0.2 });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(...part.pos);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.userData.partId = part.id;
-  return mesh;
-}
-
-// Make the aircraft: each installed part adds its mesh to the group
-function syncMeshes() {
-  for (const part of aircraft.parts) {
-    const want = asm.has(part.id);
-    const have = meshes.get(part.id);
-    if (want && !have) {
-      const m = buildMesh(part);
-      meshes.set(part.id, m);
-      aircraftGroup.add(m);
-    } else if (!want && have) {
-      aircraftGroup.remove(have);
-      have.geometry.dispose();
-      have.material.dispose();
-      meshes.delete(part.id);
-    }
-  }
-}
-
-// Raycast to select installed parts in the workshop
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-renderer.domElement.addEventListener('pointerdown', e => {
-  if (mode !== 'workshop') return;
-  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-  raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObjects([...meshes.values()])[0];
-  if (hit) {
-    const part = aircraft.parts.find(p => p.id === hit.object.userData.partId);
-    selectPart(part);
-  }
-});
-
-// ---------- UI helpers ----------
 const $ = id => document.getElementById(id);
 const logEl = $('log');
 function log(msg, cls = '') {
@@ -126,11 +32,313 @@ function log(msg, cls = '') {
   logEl.prepend(d);
 }
 
+// ---------- Renderer, scene, camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('view').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1d2025);
+scene.fog = new THREE.Fog(0x1d2025, 40, 90);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555560, 0.6));
+
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.05, 300);
+camera.position.set(0, EYE_HEIGHT, 9);
+scene.add(camera); // held parts are children of the camera, so it must be in the scene
+const lock = new PointerLockControls(camera, renderer.domElement);
+camera.lookAt(0, 1.2, 0);
+
+const hangar = buildHangar();
+scene.add(hangar.root);
+const colliders = [...hangar.colliders, { min: [-6.3, -4.9], max: [6.3, 4.9] }]; // the aircraft itself
+
+const runway = new THREE.Mesh(
+  new THREE.PlaneGeometry(40, 400),
+  new THREE.MeshStandardMaterial({ color: 0x4a4d52, roughness: 0.95 }),
+);
+runway.rotation.x = -Math.PI / 2;
+runway.position.y = 0.01;
+runway.visible = false;
+scene.add(runway);
+const sun = new THREE.DirectionalLight(0xfff0d8, 0.8);
+sun.position.set(20, 40, 20);
+scene.add(sun);
+
+const aircraftGroup = new THREE.Group();
+aircraftGroup.position.set(0, AIRCRAFT_Y, 0);
+scene.add(aircraftGroup);
+
+// Shows where the held part goes when it is near its mounting point
+const socketMarker = new THREE.Mesh(
+  new THREE.SphereGeometry(0.12, 12, 12),
+  new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.8, depthTest: false }),
+);
+socketMarker.renderOrder = 999;
+socketMarker.visible = false;
+aircraftGroup.add(socketMarker);
+
+// ---------- Part models, hangar spots and where each part is ----------
+const models = new Map();   // partId -> Group
+const spotOf = new Map();   // partId -> hangar spot {x, y, z, label}
+const labelOf = new Map();  // partId -> where it sits right now, for the parts list
+let held = null;            // partId the player is carrying
+
+const floorPool = [...hangar.floorSpots];
+const rackPool = [...hangar.rackSpots];
+for (const part of aircraft.parts) {
+  const model = buildPartModel(part);
+  models.set(part.id, model);
+  const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+  const large = Math.max(size.x, size.y, size.z) > 2.2;
+  const spot = (large && floorPool.length ? floorPool : rackPool).shift();
+  spotOf.set(part.id, spot);
+}
+
+// Put an object so its bottom sits on (ty) and its centre is at (tx, tz).
+function placeOnTop(obj, tx, ty, tz) {
+  obj.position.set(0, 0, 0);
+  obj.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(obj);
+  const c = b.getCenter(new THREE.Vector3());
+  obj.position.set(tx - c.x, ty - b.min.y + 0.01, tz - c.z);
+}
+
+function placeInHangar(id) {
+  const m = models.get(id);
+  const spot = spotOf.get(id);
+  m.removeFromParent();
+  m.scale.setScalar(1);
+  m.rotation.set(0, 0, 0);
+  hangar.root.add(m);
+  placeOnTop(m, spot.x, spot.y, spot.z);
+  labelOf.set(id, spot.label);
+}
+
+function attachToAircraft(id) {
+  const m = models.get(id);
+  const part = partById.get(id);
+  m.removeFromParent();
+  m.scale.setScalar(1);
+  m.rotation.set(0, 0, 0);
+  m.position.set(...part.pos);
+  aircraftGroup.add(m);
+  labelOf.set(id, 'installed');
+}
+
+function holdPart(id) {
+  const m = models.get(id);
+  m.removeFromParent();
+  m.scale.setScalar(1);
+  const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z, 0.01);
+  m.scale.setScalar(Math.min(1, 0.55 / maxDim)); // big parts are carried smaller to fit the view
+  m.rotation.set(0.1, -0.4, 0.05);
+  m.position.set(0.3, -0.3, -0.7);
+  camera.add(m);
+  held = id;
+  labelOf.set(id, 'in your hands');
+}
+
+function dropHeld() {
+  if (!held) return;
+  const id = held;
+  const m = models.get(id);
+  const f = new THREE.Vector3();
+  camera.getWorldDirection(f);
+  f.y = 0;
+  f.normalize();
+  const p = camera.position.clone().addScaledVector(f, 1.0);
+  m.removeFromParent();
+  m.scale.setScalar(1);
+  m.rotation.set(0, 0, 0);
+  hangar.root.add(m);
+  placeOnTop(m, p.x, 0, p.z);
+  labelOf.set(id, 'dropped on the floor');
+  held = null;
+  log(`Put down ${partById.get(id).name}.`);
+}
+
+// Reset every part to where it belongs for the saved build
+function applyBuildToScene() {
+  if (held) { held = null; }
+  for (const part of aircraft.parts) {
+    if (asm.has(part.id)) attachToAircraft(part.id);
+    else placeInHangar(part.id);
+  }
+  socketMarker.visible = false;
+}
+
+// ---------- Aim and interaction ----------
+const ray = new THREE.Raycaster();
+const centre = new THREE.Vector2(0, 0);
+
+function aimedPart() {
+  ray.setFromCamera(centre, camera);
+  ray.far = PICK_RANGE;
+  const hits = ray.intersectObjects([...models.values()], true);
+  for (const h of hits) {
+    const id = h.object.userData.partId;
+    if (id && id !== held) return { id, distance: h.distance };
+  }
+  return null;
+}
+
+// E: pick up a loose part, or install the held part at its socket.
+function interactE() {
+  if (held) return tryInstallHeld();
+  const a = aimedPart();
+  if (!a) return log('Nothing in reach. Walk up to a part and look at it.');
+  if (asm.has(a.id)) return log(`${partById.get(a.id).name} is already installed. Press X to take it off.`, 'bad');
+  holdPart(a.id);
+  log(`Picked up ${partById.get(a.id).name}.`);
+  refreshAll();
+}
+
+function socketWorld(id) {
+  const part = partById.get(id);
+  return new THREE.Vector3(...part.pos).add(aircraftGroup.position);
+}
+
+function tryInstallHeld() {
+  const id = held;
+  const part = partById.get(id);
+  const socket = socketWorld(id);
+  const dist = camera.position.distanceTo(socket);
+  const looking = camera.getWorldDirection(new THREE.Vector3());
+  const toSocket = socket.clone().sub(camera.position).normalize();
+  if (dist > 3.2 || looking.dot(toSocket) < 0.75) {
+    return log(`Take ${part.name} to the aircraft and look at where it mounts.`, 'bad');
+  }
+  const r = asm.install(id);
+  log(r.message, r.ok ? 'good' : 'bad');
+  if (r.ok) {
+    held = null;
+    attachToAircraft(id);
+  }
+  refreshAll();
+  saveAutomatic();
+}
+
+// X: take an installed part off the aircraft, into your hands.
+function removeAimed() {
+  if (held) return log('Put down what you are holding first (G).', 'bad');
+  const a = aimedPart();
+  if (!a || !asm.has(a.id)) return log('Look at an installed part, then press X to take it off.');
+  const r = asm.remove(a.id);
+  log(r.message, r.ok ? '' : 'bad');
+  if (r.ok) holdPart(a.id);
+  refreshAll();
+  saveAutomatic();
+}
+
+// Hint line that changes with what you are looking at
+function updateHint() {
+  let text;
+  if (held) {
+    text = `Holding ${partById.get(held).name}. E at the aircraft to install · G put down · X on installed parts to take off`;
+  } else {
+    const a = aimedPart();
+    if (!a) text = 'Look at a part to pick it up. Walk with WASD, look with the mouse.';
+    else if (asm.has(a.id)) text = `${partById.get(a.id).name} (installed). Press X to take it off.`;
+    else text = `${partById.get(a.id).name}. Press E to pick it up.`;
+  }
+  $('hint').textContent = text;
+}
+
+// ---------- Walking in the hangar ----------
+const keys = new Set();
+
+function blocked(x, z) {
+  if (Math.abs(x) > hangar.halfX - 0.6 || Math.abs(z) > hangar.halfZ - 0.6) return true;
+  for (const c of colliders) {
+    if (x > c.min[0] - PLAYER_RADIUS && x < c.max[0] + PLAYER_RADIUS &&
+        z > c.min[1] - PLAYER_RADIUS && z < c.max[1] + PLAYER_RADIUS) return true;
+  }
+  return false;
+}
+
+function moveWalk(dt) {
+  let fx = 0, fz = 0;
+  if (keys.has('w') || keys.has('arrowup')) fz -= 1;
+  if (keys.has('s') || keys.has('arrowdown')) fz += 1;
+  if (keys.has('a') || keys.has('arrowleft')) fx -= 1;
+  if (keys.has('d') || keys.has('arrowright')) fx += 1;
+  if (fx === 0 && fz === 0) return;
+
+  const fwd = new THREE.Vector3();
+  camera.getWorldDirection(fwd);
+  fwd.y = 0;
+  fwd.normalize();
+  const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+  const move = new THREE.Vector3()
+    .addScaledVector(fwd, -fz)
+    .addScaledVector(right, fx)
+    .multiplyScalar(WALK_SPEED * dt);
+
+  const nx = camera.position.x + move.x;
+  const nz = camera.position.z + move.z;
+  if (!blocked(nx, camera.position.z)) camera.position.x = nx;
+  if (!blocked(camera.position.x, nz)) camera.position.z = nz;
+}
+
+// ---------- Modes ----------
+let mode = 'walk';
+let cameraMode = 'chase';
+let flapsDown = false;
+let seenWarnings = new Set();
+
+function setMode(m) {
+  mode = m;
+  if (m === 'walk') {
+    if (lock.isLocked) lock.unlock();
+    hangar.root.visible = true;
+    runway.visible = false;
+    aircraftGroup.position.set(0, AIRCRAFT_Y, 0);
+    aircraftGroup.rotation.set(0, 0, 0);
+    camera.position.set(0, EYE_HEIGHT, 9);
+    camera.lookAt(0, 1.2, 0);
+    flight.reset();
+    seenWarnings = new Set();
+    $('modeTitle').textContent = 'Hangar';
+    $('flyPanel').style.display = 'none';
+    $('hintBar').style.display = 'block';
+    $('crosshair').style.display = 'block';
+  } else {
+    if (held) dropHeld();
+    if (lock.isLocked) lock.unlock();
+    hangar.root.visible = false;
+    runway.visible = true;
+    cameraMode = 'chase';
+    seenWarnings = new Set();
+    $('modeTitle').textContent = 'Pre-flight & flight';
+    $('flyPanel').style.display = 'block';
+    $('hintBar').style.display = 'none';
+    $('crosshair').style.display = 'none';
+    socketMarker.visible = false;
+    refreshCheck();
+  }
+}
+
+$('toWalk').onclick = () => setMode('walk');
+$('toFly').onclick = () => {
+  if (!asm.installed.size) return log('Install some parts first.', 'bad');
+  setMode('fly');
+};
+
+// Click the view to capture the mouse for looking around
+renderer.domElement.addEventListener('click', () => {
+  if (mode === 'walk' && !lock.isLocked) lock.lock();
+});
+
+// ---------- Parts list and weight & balance panels ----------
 let selectedPartId = null;
 function selectPart(part) {
   selectedPartId = part.id;
-  $('desc').innerHTML = `<b>${part.name}</b><br>${part.desc}<br>Weight ${part.weight} lb · Arm ${part.arm} in<br>` +
-    (part.requires.length ? `Requires: ${part.requires.map(r => aircraft.parts.find(p => p.id === r).name).join(', ')}` : 'No prerequisites');
+  $('desc').innerHTML = `<b>${part.name}</b><br>${part.desc}<br>Weight ${part.weight} lb · Arm ${part.arm} in` +
+    (part.requires.length ? `<br>Needs first: ${part.requires.map(r => partById.get(r).name).join(', ')}` : '');
 }
 
 function renderBin() {
@@ -144,41 +352,20 @@ function renderBin() {
     for (const part of aircraft.parts.filter(p => p.cat === cat)) {
       const row = document.createElement('div');
       const installed = asm.has(part.id);
-      const missing = asm.missingFor(part.id);
-      row.className = 'row ' + (installed ? 'done' : missing.length ? 'blocked' : '');
-      const label = document.createElement('span');
-      label.textContent = part.name;
-      label.style.cursor = 'pointer';
-      label.onclick = () => selectPart(part);
-      row.appendChild(label);
-
-      const btn = document.createElement('button');
-      if (installed) {
-        btn.textContent = 'Remove';
-        btn.onclick = () => action(asm.remove(part.id));
-      } else {
-        btn.textContent = 'Install';
-        btn.disabled = missing.length > 0;
-        btn.title = missing.length ? `Needs: ${missing.join(', ')}` : '';
-        btn.onclick = () => action(asm.install(part.id));
-      }
-      row.appendChild(btn);
+      row.className = 'row ' + (installed ? 'done' : '');
+      const name = document.createElement('span');
+      name.textContent = part.name;
+      name.style.cursor = 'pointer';
+      name.onclick = () => selectPart(part);
+      const where = document.createElement('span');
+      where.className = 'small';
+      where.textContent = labelOf.get(part.id) ?? '';
+      row.appendChild(name);
+      row.appendChild(where);
       list.appendChild(row);
     }
   }
-  const done = asm.installed.size;
-  $('progress').textContent = `${done} / ${aircraft.parts.length} parts installed`;
-}
-
-function action(result) {
-  if (result.ok) {
-    log(result.message, 'good');
-  } else {
-    log(result.message, 'bad');
-  }
-  syncMeshes();
-  refreshAll();
-  saveAutomatic();
+  $('progress').textContent = `${asm.installed.size} / ${aircraft.parts.length} parts installed`;
 }
 
 function renderWB() {
@@ -186,8 +373,6 @@ function renderWB() {
   $('wb').innerHTML =
     `Weight: <b class="${wb.weightOk ? 'good' : 'bad'}">${Math.round(wb.weight)} lb</b> / ${aircraft.maxGrossWeight} lb<br>` +
     `CG: <b class="${wb.cgOk ? 'good' : 'bad'}">${wb.cg.toFixed(1)} in</b> (envelope ${aircraft.cgForwardLimit}–${aircraft.cgAftLimit} in)`;
-
-  // Map CG to chart: show 30..52 in range
   const min = 30, max = 52;
   const pct = v => Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100));
   const env = $('envelope');
@@ -196,15 +381,21 @@ function renderWB() {
   $('cgdot').style.left = pct(wb.cg) + '%';
 }
 
+function refreshCheck() {
+  const c = asm.flightCheck();
+  $('check').innerHTML = c.ok
+    ? '<span class="good">Pre-flight checks pass. Start the engine.</span>'
+    : c.problems.map(p => `<div class="bad">${p}</div>`).join('');
+}
+
 function refreshAll() {
   renderBin();
   renderWB();
-  if (selectedPartId) selectPart(aircraft.parts.find(p => p.id === selectedPartId));
+  if (selectedPartId) selectPart(partById.get(selectedPartId));
   if (mode === 'fly') refreshCheck();
 }
 
-// ---------- Save / load (localStorage) ----------
-const SAVE_KEY = 'c172-build-v1';
+// ---------- Save / load ----------
 function saveAutomatic() {
   localStorage.setItem(SAVE_KEY, JSON.stringify(asm.toJSON()));
 }
@@ -213,18 +404,21 @@ $('load').onclick = () => {
   const raw = localStorage.getItem(SAVE_KEY);
   if (!raw) return log('No saved build found.', 'bad');
   asm.fromJSON(JSON.parse(raw));
-  syncMeshes(); refreshAll(); syncInputsFromAsm();
+  applyBuildToScene();
+  syncInputsFromAsm();
+  refreshAll();
   log('Build loaded.', 'good');
 };
 $('reset').onclick = () => {
   asm.installed.clear();
   flight.reset();
-  syncMeshes(); refreshAll();
-  log('Workshop cleared.');
+  held = null;
+  applyBuildToScene();
+  refreshAll();
   saveAutomatic();
+  log('Build cleared. All parts are back on the shelves and floor.');
 };
 
-// Fuel and occupant inputs
 function syncInputsFromAsm() {
   $('fuel').value = asm.fuelFraction;
   $('pilot').checked = asm.occupied.pilot;
@@ -234,41 +428,7 @@ $('fuel').oninput = e => { asm.fuelFraction = Number(e.target.value); renderWB()
 $('pilot').onchange = e => { asm.occupied.pilot = e.target.checked; renderWB(); saveAutomatic(); };
 $('copilot').onchange = e => { asm.occupied.copilot = e.target.checked; renderWB(); saveAutomatic(); };
 
-// ---------- Modes ----------
-let mode = 'workshop';
-let cameraMode = 'orbit'; // orbit | cockpit | chase
-let flapsDown = false;
-const GROUND_Y = -0.05; // wheels sit on the floor at y = -2.2
-let seenWarnings = new Set();
-const keys = new Set();
-
-function setMode(m) {
-  mode = m;
-  $('modeTitle').textContent = m === 'workshop' ? 'Workshop' : 'Pre-flight & flight';
-  $('flyPanel').style.display = m === 'fly' ? 'block' : 'none';
-  runway.visible = m === 'fly';
-  seenWarnings = new Set();
-  if (m === 'fly') {
-    cameraMode = 'chase';
-    refreshCheck();
-  } else {
-    cameraMode = 'orbit';
-    flight.reset();
-  }
-}
-$('toWorkshop').onclick = () => setMode('workshop');
-$('toFly').onclick = () => {
-  if (!asm.installed.size) return log('Install some parts first.', 'bad');
-  setMode('fly');
-};
-
-function refreshCheck() {
-  const c = asm.flightCheck();
-  $('check').innerHTML = c.ok
-    ? '<span class="good">Pre-flight checks pass. Start the engine.</span>'
-    : c.problems.map(p => `<div class="bad">${p}</div>`).join('');
-}
-
+// ---------- Engine buttons ----------
 $('startEngine').onclick = () => {
   const r = flight.startEngine();
   log(r.message, r.ok ? 'good' : 'bad');
@@ -276,28 +436,34 @@ $('startEngine').onclick = () => {
 $('stopEngine').onclick = () => { flight.stopEngine(); log('Engine shut down.'); };
 $('resetFlight').onclick = () => { flight.reset(); seenWarnings = new Set(); log('Flight reset to the ramp.'); };
 
-// Keyboard
+// ---------- Keyboard ----------
 window.addEventListener('keydown', e => {
-  keys.add(e.key.toLowerCase());
-  if (e.key.toLowerCase() === 'f' && mode === 'fly') {
-    flapsDown = !flapsDown;
-    log(`Flaps ${flapsDown ? 'down' : 'up'}.`);
-  }
-  if (e.key.toLowerCase() === 'c') {
-    cameraMode = cameraMode === 'chase' ? 'cockpit' : cameraMode === 'cockpit' ? 'orbit' : 'chase';
+  const k = e.key.toLowerCase();
+  keys.add(k);
+  if (e.repeat) return;
+  if (mode === 'walk') {
+    if (k === 'e') interactE();
+    if (k === 'g') dropHeld();
+    if (k === 'x') removeAimed();
+  } else {
+    if (k === 'f') {
+      flapsDown = !flapsDown;
+      log(`Flaps ${flapsDown ? 'down' : 'up'}.`);
+    }
+    if (k === 'c') {
+      cameraMode = cameraMode === 'chase' ? 'cockpit' : cameraMode === 'cockpit' ? 'orbit' : 'chase';
+    }
   }
 });
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 
-function readControls() {
-  const k = keys;
-  const pitch = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0);
-  const roll = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
-  const yaw = (k.has('e') ? 1 : 0) - (k.has('q') ? 1 : 0);
+function readFlightControls() {
+  const pitch = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0);
+  const roll = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0);
+  const yaw = (keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0);
   return { pitch, roll, yaw };
 }
 
-// Throttle: Shift up, Control down (held)
 let throttleSetting = 0;
 function updateThrottle(dt) {
   if (keys.has('shift')) throttleSetting = Math.min(1, throttleSetting + dt * 0.5);
@@ -311,39 +477,43 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
 
-  if (mode === 'fly') {
+  if (mode === 'walk') {
+    moveWalk(dt);
+    updateHint();
+    socketMarker.visible = !!held;
+    if (held) {
+      const s = socketWorld(held);
+      socketMarker.position.copy(s).sub(aircraftGroup.position);
+    }
+  } else {
     updateThrottle(dt);
-    const snap = flight.update(dt, { ...readControls(), throttle: throttleSetting }, flapsDown);
+    const snap = flight.update(dt, { ...readFlightControls(), throttle: throttleSetting }, flapsDown);
 
-    // Apply pose to aircraft group
     aircraftGroup.rotation.order = 'YXZ';
-    aircraftGroup.position.set(0, GROUND_Y + snap.altitude / 50, 0);
+    aircraftGroup.position.set(0, AIRCRAFT_Y + snap.altitude / 50, 0);
     aircraftGroup.rotation.y = -THREE.MathUtils.degToRad(snap.heading);
     aircraftGroup.rotation.x = THREE.MathUtils.degToRad(snap.pitch);
     aircraftGroup.rotation.z = -THREE.MathUtils.degToRad(snap.roll);
 
-    // Propeller spin
-    const prop = meshes.get('propeller');
+    const prop = models.get('propeller');
     if (prop && snap.engineRunning) prop.rotation.z += dt * (30 + 60 * snap.throttle);
 
-    // Cameras
     const fwd = new THREE.Vector3(0, 0, -1).applyEuler(aircraftGroup.rotation);
     if (cameraMode === 'chase') {
-      const back = fwd.clone().multiplyScalar(-9);
-      const target = aircraftGroup.position.clone().add(back).add(new THREE.Vector3(0, 2.5, 0));
+      const target = aircraftGroup.position.clone()
+        .add(fwd.clone().multiplyScalar(-9))
+        .add(new THREE.Vector3(0, 2.5, 0));
       camera.position.lerp(target, 0.1);
       camera.lookAt(aircraftGroup.position);
-      orbit.enabled = false;
     } else if (cameraMode === 'cockpit') {
       const pos = aircraftGroup.position.clone().add(new THREE.Vector3(0, 0.2, -1.9).applyEuler(aircraftGroup.rotation));
       camera.position.copy(pos);
       camera.lookAt(pos.clone().add(fwd));
-      orbit.enabled = false;
     } else {
-      orbit.enabled = true;
+      camera.position.set(aircraftGroup.position.x + 12, aircraftGroup.position.y + 4, aircraftGroup.position.z + 12);
+      camera.lookAt(aircraftGroup.position);
     }
 
-    // HUD
     $('hud').innerHTML =
       `IAS ${snap.speed.toFixed(0)} kt · Stall ${flight.stallSpeed(flapsDown).toFixed(0)} kt<br>` +
       `ALT ${snap.altitude.toFixed(0)} ft · VS ${snap.vs.toFixed(0)} fpm<br>` +
@@ -361,11 +531,6 @@ function frame(now) {
       seenWarnings.add('CRASHED');
       log('Aircraft crashed. Press Reset to try again.', 'bad');
     }
-  } else {
-    orbit.enabled = true;
-    orbit.update();
-    aircraftGroup.position.set(0, GROUND_Y, 0);
-    aircraftGroup.rotation.set(0, 0, 0);
   }
 
   renderer.render(scene, camera);
@@ -378,12 +543,13 @@ window.addEventListener('resize', () => {
 });
 
 // ---------- Boot ----------
-const savedRaw = localStorage.getItem(SAVE_KEY);
+const savedRaw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem('c172-build-v1');
 if (savedRaw) {
-  try { asm.fromJSON(JSON.parse(savedRaw)); } catch (_) {}
+  try { asm.fromJSON(JSON.parse(savedRaw)); } catch (_) { /* ignore a bad save */ }
 }
 syncInputsFromAsm();
-syncMeshes();
+applyBuildToScene();
 refreshAll();
-log('Welcome. Install the C172 parts in order. Start with the fuselage.');
+setMode('walk');
+log('Welcome to the hangar. Parts are on the racks and the floor. Walk up, look at one, press E.');
 requestAnimationFrame(frame);
