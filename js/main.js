@@ -97,7 +97,10 @@ for (const part of aircraft.parts) {
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
   const big = Math.max(size.x, size.y, size.z) > 2.2;
   heavyOf.set(part.id, part.weight >= 80 || big);
-  const spot = (big && floorPool.length ? floorPool : rackPool).shift();
+  // Racks have 0.8 x 0.7 m bins under 0.7 m of height. Anything bigger goes on the floor so it isn't left hanging.
+  const fitsRack = size.x <= 0.8 && size.y <= 0.7 && size.z <= 0.7;
+  const useFloor = part.weight >= 80 || big || !fitsRack;
+  const spot = (useFloor && floorPool.length ? floorPool : rackPool).shift();
   spotOf.set(part.id, spot);
 }
 

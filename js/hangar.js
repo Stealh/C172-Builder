@@ -150,6 +150,11 @@ export function buildHangar() {
       bay++;
     }
   }
+  // Extra bays for parts too big for a rack bin (fin, propeller, tanks, seats, rudder).
+  for (const [x, z] of [[-3, -6], [3, -6], [-3, 0], [3, 0], [-3, 6], [3, 6], [-3, 9], [3, 9]]) {
+    floorSpots.push({ x, y: 0, z, label: `Floor bay ${bay}` });
+    bay++;
+  }
 
   // Equipment: two pallet-jack dollies for heavy parts, a scissor lift, an engine hoist, a wing stand
   const dollies = [];

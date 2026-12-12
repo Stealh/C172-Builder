@@ -18,11 +18,6 @@ const CHROME = 0xd6dbe0;
 const std = (color, roughness = 0.55, metalness = 0.15, extra = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
 
-const glass = () => new THREE.MeshPhysicalMaterial({
-  color: 0xb8d8ee, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.3,
-  side: THREE.DoubleSide, depthWrite: false,
-});
-
 function mesh(geometry, material, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(geometry, material);
   m.position.set(x, y, z);
@@ -105,7 +100,7 @@ function parseIndexed(buf) {
 // relative to its part's socket (`pos` in parts.js). Call loadAirframe() once before building parts.
 const XP = new Map();
 const XP_PARTS = ['fuselage', 'fin', 'wing_left', 'wing_right', 'stabilizer', 'gear_nose', 'gear_main',
-  'seat_pilot', 'seat_copilot', 'engine', 'propeller', 'glass'];
+  'seat_pilot', 'seat_copilot', 'engine', 'propeller'];
 
 export async function loadAirframe(base = 'assets/xplane/') {
   await Promise.all(XP_PARTS.map(async name => {
@@ -132,7 +127,6 @@ function fallback(part) {
 const BUILDERS = {
   fuselage: () => group(
     ...xp('fuselage', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })).children,
-    ...xp('glass', glass()).children,
   ),
 
   wing_left: () => xp('wing_left', std(PAINT, 0.5, 0.1, { side: THREE.DoubleSide })),

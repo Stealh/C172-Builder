@@ -37,7 +37,6 @@ fus = load('7c70165c-fuselage.obj', SZ, SY)
 cab = load('2e083a0d-Cessna_172SP_cockpit.obj', SZ, SY)
 rear = load('2f56df75-cockpit_seats_rear.obj', SZ, SY)
 interior = load('4d4ae314-interior_1.obj', SZ, SY) + load('06812360-interior_2.obj', SZ, SY) + load('2cb054e2-interior_details.obj', SZ, SY)
-glass = load('28077048-interior_alpha.obj', SZ, SY)
 front = load('62d04de2-cockpit_seats_front.obj', SZ, SY)
 wings = load('caad5b90-wings.obj', SZ, SY)
 gear = load('c2dafb02-fuselage_gear.obj', SZ, SY)
@@ -64,7 +63,6 @@ seat_copilot = [t for t in front if tri_c(t)[0] >= 0]
 
 parts = {
     'fuselage': (fuselage, False),
-    'glass': (glass, False),
     'fin': (fin, True),
     'wing_left': (wing_l, True),
     'wing_right': (wing_r, True),
