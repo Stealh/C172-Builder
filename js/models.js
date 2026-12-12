@@ -4,6 +4,7 @@
 // Units are metres. The nose points toward -z, the tail toward +z, the right wing is +x.
 
 import * as THREE from 'three';
+import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
 
 const PAINT = 0xf3f3ef;
 const BLUE = 0x1f4e8c;
@@ -87,6 +88,7 @@ const group = (...children) => {
 // Textures come from the X-Plane colour maps in assets/xplane/tex/.
 const XP = new Map();
 const TEX = {};
+const ddsLoader = new DDSLoader();
 const XP_PARTS = ['fuselage', 'fuselage_centre', 'fuselage_cabin', 'fin', 'wing_left', 'wing_right',
   'stabilizer', 'gear_nose', 'gear_main', 'seat_pilot', 'seat_copilot', 'engine', 'propeller'];
 const XP_TEXTURES = ['fuselage', 'wings', 'cockpit', 'engine'];
@@ -120,6 +122,18 @@ export async function loadAirframe(base = 'assets/xplane/') {
       TEX[name] = tex;
     } catch (_) { /* missing texture: the airframe falls back to plain paint */ }
   }));
+  // Prefer the high-resolution X-Plane cockpit DDS maps when present.
+  // Keep the existing JPG cockpit map as a fallback for browsers/assets that cannot decode DDS.
+  try {
+    const cockpitDds = await ddsLoader.loadAsync('cockpit.dds');
+    cockpitDds.colorSpace = THREE.SRGBColorSpace;
+    TEX.cockpit = cockpitDds;
+  } catch (_) { /* use assets/xplane/tex/cockpit.jpg */ }
+  try {
+    const cockpitLit = await ddsLoader.loadAsync('cockpit_LIT.dds');
+    cockpitLit.colorSpace = THREE.SRGBColorSpace;
+    TEX.cockpitLit = cockpitLit;
+  } catch (_) { /* optional night-light texture */ }
   await Promise.all(XP_PARTS.map(async name => {
     try {
       const res = await fetch(base + name + '.bin');
@@ -144,7 +158,16 @@ const textureMat = (name, fallbackColour) => new THREE.MeshStandardMaterial({
   color: TEX[name] ? 0xffffff : fallbackColour, map: TEX[name] ?? null, roughness: 0.6, metalness: 0.15,
   side: THREE.DoubleSide,
 });
-const cockpitMat = () => textureMat('cockpit', 0x3a3d42);
+const cockpitMat = () => new THREE.MeshStandardMaterial({
+  color: TEX.cockpit ? 0xffffff : 0x3a3d42,
+  map: TEX.cockpit ?? null,
+  emissive: TEX.cockpitLit ? 0xffffff : 0x000000,
+  emissiveMap: TEX.cockpitLit ?? null,
+  emissiveIntensity: TEX.cockpitLit ? 0.35 : 0,
+  roughness: 0.68,
+  metalness: 0.08,
+  side: THREE.DoubleSide,
+});
 
 // One X-Plane part as a mesh with flat normals. Falls back to a small block if the asset is missing.
 function xp(name, material) {
@@ -163,6 +186,7 @@ const BUILDERS = {
   fuselage: () => group(
     ...xp('fuselage', airframeMat()).children,
     ...xp('fuselage_centre', wingMat()).children,
+    ...xp('fuselage_cabin', cockpitMat()).children,
   ),
 
   wing_left: () => xp('wing_left', wingMat()),
@@ -340,8 +364,8 @@ const NO_MODEL = new Set([
   'engine_mount', 'oil_system', 'carburetor', 'magnetos', 'alternator', 'starter', 'fuel_lines', 'battery', 'fuel_selector',
   // the X-Plane gear replaces the procedural wheels
   'wheels',
-  // removed by request: cabin interior, seats and wing struts
-  'wing_struts', 'seat_pilot', 'seat_copilot',
+  // Wing struts remain omitted; cockpit seats are now supplied by the converted X-Plane models.
+  'wing_struts',
 ]);
 
 export function buildPartModel(part) {
