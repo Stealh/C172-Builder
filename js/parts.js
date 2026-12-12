@@ -108,6 +108,28 @@ export const C172 = {
       desc: 'Provides power to start the engine and run avionics.' },
 
     // ---------- Cockpit ----------
+    { id: 'cockpit_panel', name: 'Instrument panel', cat: 'Cockpit', weight: 35, arm: 28,
+      requires: ['fuselage'], pos: [0, -0.55, -3.15], size: [1.5, 0.58, 0.14], color: 0x34383d,
+      desc: 'Main instrument panel with live airspeed, altitude, vertical speed and heading gauges.' },
+    { id: 'control_yoke', name: 'Control yoke and column', cat: 'Cockpit', weight: 8, arm: 34,
+      requires: ['cockpit_panel'], pos: [0, -0.82, -2.72], size: [0.55, 0.55, 0.35], color: 0x202326,
+      desc: 'Moves with pitch and roll inputs while flying.' },
+    { id: 'throttle_console', name: 'Throttle and flap console', cat: 'Cockpit', weight: 6, arm: 38,
+      requires: ['cockpit_panel'], pos: [0.48, -0.88, -2.65], size: [0.36, 0.18, 0.48], color: 0x25282b,
+      desc: 'Throttle and flap levers move with the flight controls.' },
+    { id: 'rudder_pedals', name: 'Rudder pedals', cat: 'Cockpit', weight: 5, arm: 42,
+      requires: ['fuselage'], pos: [0, -1.22, -1.55], size: [0.72, 0.16, 0.3], color: 0x777777,
+      desc: 'Pedals animate with left and right rudder input.' },
+    { id: 'seat_pilot', name: 'Pilot seat', cat: 'Cockpit', weight: 20, arm: 37,
+      requires: ['fuselage'], pos: [-0.24, -1.07, -1.77], size: [0.5, 0.6, 0.5], color: 0x2b2b2b,
+      desc: 'Left seat. Adds pilot weight when occupied.' },
+    { id: 'seat_copilot', name: 'Copilot seat', cat: 'Cockpit', weight: 20, arm: 37,
+      requires: ['fuselage'], pos: [0.24, -1.07, -1.77], size: [0.5, 0.6, 0.5], color: 0x2b2b2b,
+      desc: 'Right seat.' },
+
+    // ---------- Instruments ----------
+
+
     { id: 'seat_pilot', name: 'Pilot seat', cat: 'Cockpit', weight: 20, arm: 37,
       requires: ['fuselage'], pos: [-0.24, -1.07, -1.77], size: [0.5, 0.6, 0.5], color: 0x2b2b2b,
       desc: 'Left seat. Adds pilot weight when occupied.' },
