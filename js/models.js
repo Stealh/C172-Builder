@@ -239,10 +239,10 @@ const BUILDERS = {
     return group(b1, b2);
   },
 
-  // Rounded spinner: base sits on the cowl face at the origin and points forward (toward -z).
+  // Pointed spinner cone: the base sits inside the nose cap at the origin and the tip points forward (-z).
   spinner: () => {
-    const profile = [[0.46, 0], [0.46, 0.02], [0.44, 0.06], [0.38, 0.14], [0.28, 0.23],
-      [0.16, 0.31], [0.07, 0.36], [0.0, 0.38]].map(([r, h]) => new THREE.Vector2(r, h));
+    const profile = [[0.24, -0.04], [0.24, 0], [0.23, 0.04], [0.19, 0.12], [0.13, 0.23], [0.07, 0.32],
+      [0.025, 0.39], [0, 0.42]].map(([r, h]) => new THREE.Vector2(r, h));
     const geo = new THREE.LatheGeometry(profile, 40);
     geo.rotateX(-Math.PI / 2);
     const cone = new THREE.Mesh(geo, std(PAINT, 0.4, 0.2));
