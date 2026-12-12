@@ -6,6 +6,12 @@
 //
 // Internal units are feet, seconds and radians. The snapshot reports knots, feet, degrees and fpm.
 
+export const FT_M = 0.3048;        // metres per foot
+export const WORLD_HALF = 6000;    // metres, half the size of the flying world
+
+// Start position: on the runway, south end, facing north.
+export const SPAWN = { x: 0, z: 630, heading: 0 };
+
 const G = 32.174;                 // ft/s^2
 const KT = 1.68781;               // ft/s per knot
 const RHO0 = 0.0023769;           // slug/ft^3, sea level
@@ -56,8 +62,12 @@ export class Flight {
     this.q = 0;            // rad/s, pitch rate
     this.phi = 0;          // rad, bank (+ right wing down)
     this.p = 0;            // rad/s, roll rate
-    this.heading = 0;      // degrees
+    this.heading = SPAWN.heading; // degrees
     this.altitude = 0;     // feet AGL
+    this.msl = 0;          // feet above sea level
+    this.groundFt = 0;     // feet, ground elevation under the aircraft
+    this.px = SPAWN.x;     // metres, east
+    this.pz = SPAWN.z;     // metres, south (negative z is north)
     this.throttle = 0;     // 0..1 (actual, after lag)
     this.trim = 0;         // -1..1, nose-down .. nose-up trim
     this.fuel = 0;         // lb
@@ -109,7 +119,8 @@ export class Flight {
   }
 
   // Controls: pitch (+1 nose up), roll (+1 right), yaw (+1 right); throttle 0..1 (command).
-  update(dt, controls, flapsDown) {
+  update(dt, controls, flapsDown, groundFt = 0) {
+    this.groundFt = groundFt;
     if (this.crashed) return this.snapshot();
     const a = this.asm;
     const wb = a.weightAndBalance();
@@ -164,13 +175,15 @@ export class Flight {
     const hasGear = a.has('wheels') && a.has('gear_main');
     const flapDCL = flapsDown && a.has('flaps') ? FLAP_DCL : 0;
 
+    this.altitude = this.msl - this.groundFt;
+
     // Throttle lags the command (engine spool-up and spool-down)
     this.throttle += (cmdThrottle - this.throttle) * clamp(2.5 * h, 0, 1);
 
     // Trim: the trim wheel moves slowly while the key is held
     this.trim = clamp(this.trim + (controls.trim ?? 0) * 0.3 * h, -1, 1);
 
-    const rho = RHO0 * this.densityRatio(this.altitude);
+    const rho = RHO0 * this.densityRatio(this.msl);
     const tas = Math.max(this.tas, 0);
     const v = Math.max(tas, 1);
     const qScale = clamp((tas / V_REF) ** 2, 0.05, 2.5);
@@ -207,6 +220,8 @@ export class Flight {
 
     // Ground: the wheels carry the weight the wings don't
     if (!this.airborne) {
+      this.msl = this.groundFt;
+      this.altitude = 0;
       const normal = Math.max(0, weight - lift);
       const friction = MU_ROLL * normal;
       this.gamma = 0;
@@ -239,6 +254,7 @@ export class Flight {
       }
       this.speedIAS = this.tas / KT * Math.sqrt(rho / RHO0);
       this.alpha = this.theta - this.gamma;
+      this.moveAlong(h);
       return;
     }
 
@@ -279,13 +295,15 @@ export class Flight {
 
     // Altitude and vertical speed
     const vs = this.tas * Math.sin(this.gamma);
-    this.altitude += vs * h;
+    this.msl += vs * h;
+    this.altitude = this.msl - this.groundFt;
     this.vs = vs * 60;
     this.speedIAS = this.tas / KT * Math.sqrt(rho / RHO0);
 
     // Touchdown
     if (this.altitude <= 0) {
       const sink = -this.vs;
+      this.msl = this.groundFt;
       this.altitude = 0;
       this.airborne = false;
       this.gamma = 0;
@@ -306,20 +324,34 @@ export class Flight {
       if (Math.abs(deg(this.phi)) > 12) this.warnings.push('Wing tip touched the runway.');
       this.phi *= 0.5;
       this.p = 0;
+      this.moveAlong(h);
       return;
     }
+
+    this.moveAlong(h);
 
     // Warnings
     if (alphaDeg > ALPHA_STALL - 2) this.warnings.push('Stall warning.');
   }
 
+  // Move the aircraft along its track over the ground (no wind).
+  moveAlong(h) {
+    const v = this.tas * FT_M;
+    const r = rad(this.heading);
+    this.px = clamp(this.px + Math.sin(r) * v * h, -WORLD_HALF, WORLD_HALF);
+    this.pz = clamp(this.pz - Math.cos(r) * v * h, -WORLD_HALF, WORLD_HALF);
+  }
+
   snapshot() {
-    const rho = RHO0 * this.densityRatio(this.altitude);
+    const rho = RHO0 * this.densityRatio(this.msl);
     const ias = this.tas / KT * Math.sqrt(rho / RHO0);
     return {
       speed: ias,
       tas: this.tas / KT,
       altitude: this.altitude,
+      msl: this.msl,
+      px: this.px,
+      pz: this.pz,
       vs: this.vs,
       heading: this.heading,
       pitch: deg(this.theta),

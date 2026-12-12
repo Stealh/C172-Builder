@@ -9,6 +9,8 @@ import { Assembly } from './assembly.js';
 import { Flight } from './flight.js';
 import { buildPartModel, loadAirframe } from './models.js';
 import { buildHangar } from './hangar.js';
+import { buildWorld } from './world.js';
+import { FT_M } from './flight.js';
 
 // ---------- Game state ----------
 const aircraft = C172;
@@ -56,14 +58,21 @@ scene.add(hangar.root);
 // Collision for the visible hangar objects only (benches, racks, chests). The aircraft has none.
 const colliders = [...hangar.colliders];
 
-const runway = new THREE.Mesh(
-  new THREE.PlaneGeometry(40, 400),
-  new THREE.MeshStandardMaterial({ color: 0x4a4d52, roughness: 0.95 }),
-);
-runway.rotation.x = -Math.PI / 2;
-runway.position.y = 0.01;
-runway.visible = false;
-scene.add(runway);
+const world = buildWorld();
+world.root.visible = false;
+scene.add(world.root);
+const HANGAR_BG = 0x1d2025;
+const SKY = 0x9cc8ee;
+// The hangar is close and dark; the flying world is open, so it gets a sky, longer fog and a longer view.
+function setEnvironment(flying) {
+  const bg = flying ? SKY : HANGAR_BG;
+  scene.background = new THREE.Color(bg);
+  scene.fog = flying ? new THREE.Fog(SKY, 1200, 9000) : new THREE.Fog(HANGAR_BG, 40, 90);
+  camera.near = flying ? 0.3 : 0.05;
+  camera.far = flying ? 12000 : 300;
+  camera.updateProjectionMatrix();
+  world.root.visible = flying;
+}
 const sun = new THREE.DirectionalLight(0xfff0d8, 0.8);
 sun.position.set(20, 40, 20);
 scene.add(sun);
@@ -353,7 +362,7 @@ function setMode(m) {
   if (m === 'walk') {
     if (lock.isLocked) lock.unlock();
     hangar.root.visible = true;
-    runway.visible = false;
+    setEnvironment(false);
     aircraftGroup.position.set(0, AIRCRAFT_Y, 0);
     aircraftGroup.rotation.set(0, 0, 0);
     camera.position.set(0, EYE_HEIGHT, 9);
@@ -370,7 +379,9 @@ function setMode(m) {
     if (held) dropHeld();
     if (lock.isLocked) lock.unlock();
     hangar.root.visible = false;
-    runway.visible = true;
+    setEnvironment(true);
+    look.yaw = 0;
+    look.pitch = 0;
     cameraMode = 'chase';
     seenWarnings = new Set();
     $('modeTitle').textContent = 'Pre-flight and flight';
@@ -391,8 +402,17 @@ $('toFly').onclick = () => {
 };
 
 // Click the view to capture the mouse for looking around
+// In the hangar the mouse look is handled by PointerLockControls. In flight, the mouse moves a free view
+// offset that is applied on top of the chase, cockpit or orbit camera.
+const look = { yaw: 0, pitch: 0 };
 renderer.domElement.addEventListener('click', () => {
   if (mode === 'walk' && !lock.isLocked) lock.lock();
+  if (mode === 'fly' && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock();
+});
+document.addEventListener('mousemove', e => {
+  if (mode !== 'fly' || document.pointerLockElement !== renderer.domElement) return;
+  look.yaw -= e.movementX * 0.0025;
+  look.pitch = THREE.MathUtils.clamp(look.pitch - e.movementY * 0.0025, -1.4, 1.4);
 });
 
 // ---------- Parts list and weight & balance panels ----------
@@ -517,7 +537,7 @@ $('startEngine').onclick = () => {
   log(r.message, r.ok ? 'good' : 'bad');
 };
 $('stopEngine').onclick = () => { flight.stopEngine(); log('Engine shut down.'); };
-$('resetFlight').onclick = () => { flight.reset(); seenWarnings = new Set(); log('Flight reset to the ramp.'); };
+$('resetFlight').onclick = () => { flight.reset(); seenWarnings = new Set(); log('Flight reset to the runway threshold.'); };
 
 // ---------- Keyboard ----------
 window.addEventListener('keydown', e => {
@@ -535,6 +555,10 @@ window.addEventListener('keydown', e => {
     }
     if (k === 'c') {
       cameraMode = cameraMode === 'chase' ? 'cockpit' : cameraMode === 'cockpit' ? 'orbit' : 'chase';
+    }
+    if (k === 'h') {
+      look.yaw = 0;
+      look.pitch = 0;
     }
   }
 });
@@ -572,10 +596,11 @@ function frame(now) {
     }
   } else {
     updateThrottle(dt);
-    const snap = flight.update(dt, { ...readFlightControls(), throttle: throttleSetting }, flapsDown);
+    const groundFt = world.heightAt(flight.px, flight.pz) / FT_M;
+    const snap = flight.update(dt, { ...readFlightControls(), throttle: throttleSetting }, flapsDown, groundFt);
 
     aircraftGroup.rotation.order = 'YXZ';
-    aircraftGroup.position.set(0, AIRCRAFT_Y + snap.altitude / 50, 0);
+    aircraftGroup.position.set(snap.px, AIRCRAFT_Y + snap.msl * FT_M, snap.pz);
     aircraftGroup.rotation.y = -THREE.MathUtils.degToRad(snap.heading);
     aircraftGroup.rotation.x = THREE.MathUtils.degToRad(snap.pitch);
     aircraftGroup.rotation.z = -THREE.MathUtils.degToRad(snap.roll);
@@ -598,13 +623,17 @@ function frame(now) {
       camera.position.set(aircraftGroup.position.x + 12, aircraftGroup.position.y + 4, aircraftGroup.position.z + 12);
       camera.lookAt(aircraftGroup.position);
     }
+    if (look.yaw || look.pitch) {
+      camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, 'YXZ')));
+    }
 
     $('hud').innerHTML =
       `IAS ${snap.speed.toFixed(0)} kt · Stall ${flight.stallSpeed(flapsDown).toFixed(0)} kt<br>` +
-      `ALT ${snap.altitude.toFixed(0)} ft · VS ${snap.vs.toFixed(0)} fpm<br>` +
+      `ALT ${snap.altitude.toFixed(0)} ft AGL (${snap.msl.toFixed(0)} MSL) · VS ${snap.vs.toFixed(0)} fpm<br>` +
       `HDG ${snap.heading.toFixed(0)}° · Pitch ${snap.pitch.toFixed(1)}° · Roll ${snap.roll.toFixed(1)}°<br>` +
       `Throttle ${(throttleSetting * 100).toFixed(0)}% · Fuel ${snap.fuel.toFixed(0)} lb · Flaps ${flapsDown ? 'DOWN' : 'UP'}<br>` +
-      `Engine ${snap.engineRunning ? '<span class="good">RUNNING</span>' : 'STOPPED'} · ${snap.airborne ? 'AIRBORNE' : 'ON GROUND'}`;
+      `Engine ${snap.engineRunning ? '<span class="good">RUNNING</span>' : 'STOPPED'} · ${snap.airborne ? 'AIRBORNE' : 'ON GROUND'}<br>` +
+      `<span class="hint">Click view: mouse look · H: centre view · C: camera</span>`;
 
     for (const w of snap.warnings) {
       if (!seenWarnings.has(w)) {
