@@ -163,7 +163,6 @@ const BUILDERS = {
   fuselage: () => group(
     ...xp('fuselage', airframeMat()).children,
     ...xp('fuselage_centre', wingMat()).children,
-    ...xp('fuselage_cabin', cockpitMat()).children,
   ),
 
   wing_left: () => xp('wing_left', wingMat()),
@@ -192,11 +191,6 @@ const BUILDERS = {
   flaps: () => group(
     plateXZ(-2.5, -0.9, -0.3, 0.1, 0.04, std(0xdcdcd6, 0.5, 0.1), 0),
     plateXZ(0.9, 2.5, -0.3, 0.1, 0.04, std(0xdcdcd6, 0.5, 0.1), 0),
-  ),
-
-  wing_struts: () => group(
-    rod([2.6, -0.38, 0], [0.6, -0.8, 0], 0.03, std(CHROME, 0.3, 0.8)),
-    rod([-2.6, -0.38, 0], [-0.6, -0.8, 0], 0.03, std(CHROME, 0.3, 0.8)),
   ),
 
   engine_mount: () => group(
@@ -234,11 +228,24 @@ const BUILDERS = {
 
   starter: () => group(cyl(0.1, 0.1, 0.25, std(METAL, 0.4, 0.7), 0, 0, 0, 'z', 20)),
 
-  propeller: () => xp('propeller', std(0x1c1c1c, 0.4, 0.3, { side: THREE.DoubleSide })),
+  // Two fixed-pitch blades in the propeller disc, built around the crank (origin) and spun about z.
+  propeller: () => {
+    const blade = bladeGeometry();
+    const mat = std(0x1e1e1e, 0.45, 0.2, { side: THREE.DoubleSide });
+    const b1 = new THREE.Mesh(blade, mat);
+    const b2 = new THREE.Mesh(blade, mat);
+    b2.rotation.z = Math.PI;
+    b1.castShadow = b2.castShadow = true;
+    return group(b1, b2);
+  },
 
+  // Rounded spinner: base sits on the cowl face at the origin and points forward (toward -z).
   spinner: () => {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 24), std(PAINT, 0.4, 0.2));
-    cone.geometry.rotateX(-Math.PI / 2);
+    const profile = [[0.46, 0], [0.46, 0.02], [0.44, 0.06], [0.38, 0.14], [0.28, 0.23],
+      [0.16, 0.31], [0.07, 0.36], [0.0, 0.38]].map(([r, h]) => new THREE.Vector2(r, h));
+    const geo = new THREE.LatheGeometry(profile, 40);
+    geo.rotateX(-Math.PI / 2);
+    const cone = new THREE.Mesh(geo, std(PAINT, 0.4, 0.2));
     cone.castShadow = true;
     return group(cone);
   },
@@ -290,6 +297,27 @@ const BUILDERS = {
 
 };
 
+// One propeller blade in the xy plane: tapered from the hub to the tip, thin in z.
+function bladeGeometry() {
+  const R = 0.95, r0 = 0.1, T = 0.025;
+  const width = r => 0.02 + 0.09 * Math.pow(1 - (r - r0) / (R - r0), 1.4);
+  const shape = new THREE.Shape();
+  const steps = 24;
+  for (let i = 0; i <= steps; i++) {
+    const r = r0 + (R - r0) * i / steps;
+    const w = width(r);
+    if (i === 0) shape.moveTo(w, r); else shape.lineTo(w, r);
+  }
+  for (let i = steps; i >= 0; i--) {
+    const r = r0 + (R - r0) * i / steps;
+    shape.lineTo(-width(r), r);
+  }
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, steps: 1 });
+  geo.translate(0, 0, -T);
+  return geo;
+}
+
 // Wing fuel tank: a capsule along the chord with a fuel cap.
 function fuelTank() {
   return group(
@@ -308,6 +336,8 @@ const NO_MODEL = new Set([
   'engine_mount', 'oil_system', 'carburetor', 'magnetos', 'alternator', 'starter', 'fuel_lines', 'battery', 'fuel_selector',
   // the X-Plane gear replaces the procedural wheels
   'wheels',
+  // removed by request: cabin interior, seats and wing struts
+  'wing_struts', 'seat_pilot', 'seat_copilot',
 ]);
 
 export function buildPartModel(part) {
