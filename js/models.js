@@ -152,12 +152,12 @@ function wing(side) {
     const root = -2.5 * side;
     const tip = 2.7 * side;
     const shape = new THREE.Shape();
-    shape.moveTo(root, 0.95);
-    shape.lineTo(0.4 * side, 0.92);
-    shape.quadraticCurveTo(tip * 0.9, 0.8, tip, 0.35);
-    shape.quadraticCurveTo(tip + 0.12 * side, 0.0, tip, -0.35);
-    shape.quadraticCurveTo(tip * 0.9, -0.8, 0.4 * side, -0.92);
-    shape.lineTo(root, -0.95);
+    shape.moveTo(root, 0.85);
+    shape.lineTo(0.4 * side, 0.82);
+    shape.quadraticCurveTo(tip * 0.9, 0.7, tip, 0.3);
+    shape.quadraticCurveTo(tip + 0.14 * side, 0.0, tip, -0.3);
+    shape.quadraticCurveTo(tip * 0.9, -0.7, 0.4 * side, -0.82);
+    shape.lineTo(root, -0.85);
     shape.closePath();
     const g = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 });
     g.rotateX(-Math.PI / 2);
@@ -172,6 +172,14 @@ function wing(side) {
 // Fallback for anything without a detailed builder: a plain block.
 function fallback(part) {
   return group(mesh(new THREE.BoxGeometry(...part.size), std(part.color)));
+}
+
+// Streamlined wheel pod ("spat") around a wheel, as on the Skyhawk's main and nose gear.
+function spat(x, y, z, scale = 1) {
+  const g = new THREE.SphereGeometry(0.5, 20, 14);
+  const m = mesh(g, std(PAINT, 0.4, 0.15), x, y, z);
+  m.scale.set(0.55 * scale, 0.55 * scale, 1.1 * scale);
+  return m;
 }
 
 const BUILDERS = {
@@ -343,7 +351,7 @@ const BUILDERS = {
 
   gear_nose: () => group(
     tube([[0, 0.75, 0], [0, 0.1, -0.02], [0, -0.5, -0.02]], 0.04, std(STEEL, 0.4, 0.8)),
-    box(0.1, 0.4, 0.22, std(PAINT, 0.5), 0, -0.15, -0.05),
+    spat(0, -0.5, -3.6 + 2.8, 0.7),
   ),
 
   gear_main: () => group(
@@ -351,8 +359,8 @@ const BUILDERS = {
     tube([[1.4, -0.5, 0], [0.9, 0.0, 0], [0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),
     tube([[-0.5, 0.7, 0], [0.5, 0.7, 0]], 0.05, std(STEEL, 0.4, 0.8)),
     cyl(0.06, 0.06, 0.2, std(STEEL, 0.4, 0.8), -0.5, 0.7, 0, 'x', 10),
-    box(0.16, 0.4, 0.12, std(PAINT, 0.5), -1.1, -0.2, 0.03),
-    box(0.16, 0.4, 0.12, std(PAINT, 0.5), 1.1, -0.2, 0.03),
+    spat(-1.4, -0.5, 0),
+    spat(1.4, -0.5, 0),
   ),
 
   wheels: () => {
