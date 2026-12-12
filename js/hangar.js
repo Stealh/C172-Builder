@@ -151,5 +151,94 @@ export function buildHangar() {
     }
   }
 
-  return { root, colliders, floorSpots, rackSpots, halfX: HALF_X, halfZ: HALF_Z };
+  // Equipment: two pallet-jack dollies for heavy parts, a scissor lift, an engine hoist, a wing stand
+  const dollies = [];
+  [[-3.5, -12.6], [-1.8, -12.6]].forEach(([x, z]) => {
+    const d = buildDolly();
+    d.position.set(x, 0, z);
+    root.add(d);
+    dollies.push({ obj: d, home: { x, z } });
+  });
+  const scissor = buildScissorLift();
+  scissor.position.set(-7.5, 0, -10.5);
+  root.add(scissor);
+  const hoist = buildEngineHoist();
+  hoist.position.set(5, 0, 10);
+  root.add(hoist);
+  const stand = buildWingStand();
+  stand.position.set(-7.5, 0, 9);
+  root.add(stand);
+
+  return { root, colliders, floorSpots, rackSpots, dollies, halfX: HALF_X, halfZ: HALF_Z };
+}
+
+// Pallet-jack dolly for carrying heavy parts. Local +x is the handle end.
+export function buildDolly() {
+  const g = new THREE.Group();
+  const paint = std(0xe0b020, 0.5, 0.5);
+  const dark = std(0x222222, 0.6, 0.4);
+  g.add(box(1.5, 0.06, 0.8, paint, 0, 0.3, 0));              // deck, top at y = 0.33
+  g.add(box(1.6, 0.05, 0.1, dark, 0, 0.12, -0.3));            // forks
+  g.add(box(1.6, 0.05, 0.1, dark, 0, 0.12, 0.3));
+  g.add(box(0.3, 0.22, 0.46, paint, 0.6, 0.2, 0));            // hydraulic pump body
+  g.add(cyl(0.02, 0.02, 0.9, std(0x999999, 0.3, 0.8), 0.7, 0.55, 0, 'y'));
+  g.add(cyl(0.02, 0.02, 0.6, std(0x999999, 0.3, 0.8), 1.0, 0.8, 0, 'x'));
+  g.add(cyl(0.02, 0.02, 0.5, std(0x999999, 0.3, 0.8), 1.2, 0.5, 0, 'z'));
+  for (const [x, z] of [[-0.6, -0.3], [-0.6, 0.3], [0.5, -0.3], [0.5, 0.3]]) {
+    g.add(cyl(0.05, 0.05, 0.06, dark, x, 0.05, z, 'x', 12));
+  }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+// Scissor lift table at floor level, for holding the fuselage at working height.
+function buildScissorLift() {
+  const g = new THREE.Group();
+  const steel = std(0xc7731f, 0.6, 0.5);
+  g.add(box(2.2, 0.12, 1.8, std(0x2b2f35, 0.6, 0.4), 0, 0.12, 0));    // base
+  g.add(box(1.9, 0.1, 1.5, std(0x3a3f47, 0.5, 0.5), 0, 0.9, 0));       // table top
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const a = 0.25 + i * 0.25;
+      g.add(box(0.06, 1.5, 0.06, steel, -0.7 * s, a + 0.4, 0.5 * (i % 2 ? -1 : 1)).rotateZ(0.5));
+    }
+  }
+  for (const s of [-1, 1]) g.add(box(0.06, 0.06, 1.5, steel, 0.9 * s, 0.9, 0));
+  return g;
+}
+
+// Engine hoist: an A-frame gantry with a chain and hook.
+function buildEngineHoist() {
+  const g = new THREE.Group();
+  const steel = std(0xb0b6bd, 0.4, 0.7);
+  for (const s of [-1, 1]) {
+    g.add(rodBox([-0.8 * s, 0, 0], [0, 2.6, 0], 0.05, steel));
+    g.add(rodBox([0, 2.6, 0], [0.8 * s, 0, 0], 0.05, steel));
+  }
+  g.add(box(2.0, 0.06, 0.06, steel, 0, 2.6, 0));
+  g.add(cyl(0.01, 0.01, 1.2, std(0x444444), 0, 2.0, 0, 'y'));
+  g.add(cyl(0.05, 0.05, 0.12, std(0xd6dbe0, 0.3, 0.8), 0, 1.4, 0, 'y'));
+  return g;
+}
+
+// Wing stand: a cradle on a stand, decoration for the wing bay.
+function buildWingStand() {
+  const g = new THREE.Group();
+  const steel = std(0x5b6168, 0.5, 0.6);
+  g.add(box(1.8, 0.08, 0.6, steel, 0, 0.9, 0));
+  for (const s of [-1, 1]) g.add(box(0.06, 0.9, 0.06, steel, 0.6 * s, 0.45, 0.2));
+  g.add(box(1.2, 0.1, 0.08, std(0x333333), 0, 0.05, 0));
+  return g;
+}
+
+// A rod between two points for the hoist frame.
+function rodBox(a, b, r, m) {
+  const A = new THREE.Vector3(...a);
+  const B = new THREE.Vector3(...b);
+  const dir = B.clone().sub(A);
+  const m2 = new THREE.Mesh(new THREE.CylinderGeometry(r, r, dir.length(), 8), m);
+  m2.position.copy(A).add(B).multiplyScalar(0.5);
+  m2.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  m2.castShadow = true;
+  return m2;
 }

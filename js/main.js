@@ -86,15 +86,45 @@ const spotOf = new Map();   // partId -> hangar spot {x, y, z, label}
 const labelOf = new Map();  // partId -> where it sits right now, for the parts list
 let held = null;            // partId the player is carrying
 
+const heavyOf = new Map();  // partId -> true if it needs a dolly to carry
 const floorPool = [...hangar.floorSpots];
 const rackPool = [...hangar.rackSpots];
 for (const part of aircraft.parts) {
   const model = buildPartModel(part);
   models.set(part.id, model);
   const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-  const large = Math.max(size.x, size.y, size.z) > 2.2;
-  const spot = (large && floorPool.length ? floorPool : rackPool).shift();
+  const big = Math.max(size.x, size.y, size.z) > 2.2;
+  heavyOf.set(part.id, part.weight >= 80 || big);
+  const spot = (big && floorPool.length ? floorPool : rackPool).shift();
   spotOf.set(part.id, spot);
+}
+
+// Dollies for heavy parts. Each one is parked at home until it carries a part.
+const dollies = hangar.dollies.map(d => ({ ...d, busy: null }));
+let heldDolly = null;
+
+function parkDolly() {
+  if (!heldDolly) return;
+  heldDolly.busy = null;
+  heldDolly.obj.position.set(heldDolly.home.x, 0, heldDolly.home.z);
+  heldDolly.obj.rotation.set(0, 0, 0);
+  heldDolly = null;
+}
+
+// Heavy part on a dolly: the dolly rolls in front of the player, the part sits on its deck.
+function updateRig() {
+  if (!held || !heldDolly) return;
+  const f = new THREE.Vector3();
+  camera.getWorldDirection(f);
+  f.y = 0;
+  f.normalize();
+  const p = camera.position.clone().addScaledVector(f, 1.9);
+  const theta = Math.atan2(f.z, -f.x); // handle end points back toward the player
+  heldDolly.obj.position.set(p.x, 0, p.z);
+  heldDolly.obj.rotation.set(0, theta, 0);
+  const m = models.get(held);
+  m.rotation.set(0, theta, 0);
+  placeOnTop(m, p.x, 0.34, p.z);
 }
 
 // Put an object so its bottom sits on (ty) and its centre is at (tx, tz).
@@ -130,6 +160,22 @@ function attachToAircraft(id) {
 
 function holdPart(id) {
   const m = models.get(id);
+  if (heavyOf.get(id)) {
+    const d = dollies.find(x => !x.busy);
+    if (!d) {
+      log('No free dolly. Heavy parts need one of the two dollies.', 'bad');
+      return false;
+    }
+    d.busy = id;
+    heldDolly = d;
+    m.removeFromParent();
+    m.scale.setScalar(1);
+    hangar.root.add(m);
+    held = id;
+    labelOf.set(id, 'on a dolly');
+    updateRig();
+    return true;
+  }
   m.removeFromParent();
   m.scale.setScalar(1);
   const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
@@ -140,6 +186,7 @@ function holdPart(id) {
   camera.add(m);
   held = id;
   labelOf.set(id, 'in your hands');
+  return true;
 }
 
 function dropHeld() {
@@ -158,12 +205,14 @@ function dropHeld() {
   placeOnTop(m, p.x, 0, p.z);
   labelOf.set(id, 'dropped on the floor');
   held = null;
+  parkDolly();
   log(`Put down ${partById.get(id).name}.`);
 }
 
 // Reset every part to where it belongs for the saved build
 function applyBuildToScene() {
-  if (held) { held = null; }
+  parkDolly();
+  held = null;
   for (const part of aircraft.parts) {
     if (asm.has(part.id)) attachToAircraft(part.id);
     else placeInHangar(part.id);
@@ -192,7 +241,7 @@ function interactE() {
   const a = aimedPart();
   if (!a) return log('Nothing in reach. Walk up to a part and look at it.');
   if (asm.has(a.id)) return log(`${partById.get(a.id).name} is already installed. Press X to take it off.`, 'bad');
-  holdPart(a.id);
+  if (!holdPart(a.id)) return;
   log(`Picked up ${partById.get(a.id).name}.`);
   refreshAll();
 }
@@ -216,6 +265,7 @@ function tryInstallHeld() {
   log(r.message, r.ok ? 'good' : 'bad');
   if (r.ok) {
     held = null;
+    parkDolly();
     attachToAircraft(id);
   }
   refreshAll();
@@ -227,6 +277,9 @@ function removeAimed() {
   if (held) return log('Put down what you are holding first (G).', 'bad');
   const a = aimedPart();
   if (!a || !asm.has(a.id)) return log('Look at an installed part, then press X to take it off.');
+  if (heavyOf.get(a.id) && !dollies.some(d => !d.busy)) {
+    return log('No free dolly. Heavy parts need one of the two dollies.', 'bad');
+  }
   const r = asm.remove(a.id);
   log(r.message, r.ok ? '' : 'bad');
   if (r.ok) holdPart(a.id);
@@ -276,7 +329,7 @@ function moveWalk(dt) {
   const move = new THREE.Vector3()
     .addScaledVector(fwd, -fz)
     .addScaledVector(right, fx)
-    .multiplyScalar(WALK_SPEED * dt);
+    .multiplyScalar(WALK_SPEED * (heldDolly ? 0.45 : 1) * dt);
 
   const nx = camera.position.x + move.x;
   const nz = camera.position.z + move.z;
@@ -479,6 +532,7 @@ function frame(now) {
 
   if (mode === 'walk') {
     moveWalk(dt);
+    updateRig();
     updateHint();
     socketMarker.visible = !!held;
     if (held) {
