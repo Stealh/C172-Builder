@@ -115,7 +115,7 @@ export const C172 = {
       requires: ['cockpit_panel'], pos: [0, -1.02, -2.38], size: [0.55, 0.55, 0.35], color: 0x202326,
       desc: 'Moves with pitch and roll inputs while flying.' },
     { id: 'throttle_console', name: 'Throttle and flap console', cat: 'Cockpit', weight: 6, arm: 38,
-      requires: ['cockpit_panel'], pos: [0, -0.96, -1.65], size: [0.36, 0.18, 0.48], color: 0x25282b,
+      requires: ['cockpit_panel'], pos: [0, -0.96, -2.65], size: [0.36, 0.18, 0.48], color: 0x25282b,
       desc: 'Throttle and flap levers move with the flight controls.' },
     { id: 'rudder_pedals', name: 'Rudder pedals', cat: 'Cockpit', weight: 5, arm: 42,
       requires: ['fuselage'], pos: [0, -1.22, -2.05], size: [0.72, 0.16, 0.3], color: 0x777777,
