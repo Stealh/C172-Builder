@@ -71,10 +71,10 @@ export const C172 = {
       requires: ['engine', 'battery'], pos: [0.19, -1.22, -3.55], size: [0.3, 0.3, 0.3], color: 0x555555,
       desc: 'Turns the engine over. Needs the battery and master switch.' },
     { id: 'propeller', name: 'Two-blade fixed-pitch propeller', cat: 'Powerplant', weight: 25, arm: -30,
-      requires: ['engine'], pos: [0, -1.11, -3.98], size: [2.0, 0.15, 0.05], color: 0x2a2a2a,
+      requires: ['engine'], pos: [0, -0.93, -4.045], size: [2.0, 0.15, 0.05], color: 0x2a2a2a,
       desc: 'Converts engine power into thrust. Must be attached to the crankshaft.' },
     { id: 'spinner', name: 'Propeller spinner', cat: 'Powerplant', weight: 3, arm: -32,
-      requires: ['propeller'], pos: [0, -1.11, -3.94], size: [0.52, 0.52, 0.43], cyl: true, color: 0xdddddd,
+      requires: ['propeller'], pos: [0, -0.93, -3.985], size: [0.52, 0.52, 0.43], cyl: true, color: 0xdddddd,
       desc: 'Cosmetic and streamlining cone on the prop hub.' },
 
     // ---------- Landing gear ----------

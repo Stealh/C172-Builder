@@ -362,7 +362,9 @@ function blocked(x, z) {
   return false;
 }
 
+let crouched=false;
 function moveWalk(dt) {
+  camera.position.y=THREE.MathUtils.damp(camera.position.y,crouched?1.02:EYE_HEIGHT,14,dt);
   let fx = 0, fz = 0;
   if (keys.has('KeyW') || keys.has('arrowup')) fz -= 1;
   if (keys.has('KeyS') || keys.has('arrowdown')) fz += 1;
@@ -378,7 +380,7 @@ function moveWalk(dt) {
   const move = new THREE.Vector3()
     .addScaledVector(fwd, -fz)
     .addScaledVector(right, fx)
-    .normalize().multiplyScalar(WALK_SPEED * (heldDolly ? 0.45 : 1) * dt);
+    .normalize().multiplyScalar(WALK_SPEED * (crouched ? .5 : 1) * (heldDolly ? 0.45 : 1) * dt);
 
   const nx = camera.position.x + move.x;
   const nz = camera.position.z + move.z;
@@ -425,6 +427,7 @@ document.addEventListener('pointerlockchange', () => {
 function setMode(m) {
   document.body.classList.remove('clean');
   mode = m;
+  crouched=false;
   keys.clear();leverGrab=null;
   document.body.classList.toggle('flying',m==='fly');
   if(m==='walk'){
@@ -808,6 +811,7 @@ window.addEventListener('keydown', e => {
   if (e.repeat) return;
   if(k==='p')$('togglePanels').click();
   if (mode === 'walk') {
+    if (k === 'c') crouched=!crouched;
     if (k === 'e') interactE();
     if (k === 'g') dropHeld();
     if (k === 'x') removeAimed();

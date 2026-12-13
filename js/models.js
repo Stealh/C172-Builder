@@ -212,7 +212,8 @@ const BUILDERS = {
       new THREE.MeshBasicMaterial({color:0x303338,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
     disc.name='propDisc';disc.visible=false;
     const blades=group(b1,b2);blades.name='blades';
-    return group(blades,disc);
+    const hub=cyl(.098,.098,.105,std(0x45484b),0,0,.036,'z',32);
+    return group(blades,disc,hub);
   },
 
   // Spinner centred on the propeller flange. The broad aft rim covers the hub,
@@ -225,10 +226,10 @@ const BUILDERS = {
     const geo = new THREE.LatheGeometry(profile, 48);
     geo.rotateX(-Math.PI / 2);
     const cone = new THREE.Mesh(geo, std(PAINT, 0.38, 0.22));
-    cone.scale.setScalar(0.80);
+    cone.scale.set(.55,.55,.65);
     cone.castShadow = true;
     cone.receiveShadow = true;
-    return group(cone);
+    return group(cone,cyl(.167,.167,.008,std(0x373a3d),0,0,.003,'z',48));
   },
 
   fuel_tank_left: () => fuelTank(-1),
