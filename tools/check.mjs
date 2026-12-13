@@ -33,6 +33,27 @@ for(const part of aircraft.parts)if(!asm.has(part.id))changePart(part);
 console.log('Assembled',asm.installed.size,asm.flightCheck());
 assert(asm.flightCheck().ok);changePart(aircraft.parts[0]);assert(asm.has('fuselage'));
 for(const k of ['gear_nose','gear_main','wheels'])models.get(k).traverse(m=>{if(m.isMesh)assert(m.material.map&&m.geometry.attributes.uv)});
+// Trace the pilot's line of sight to each dial with both yokes at their travel limits.
+app.aircraftGroup.updateMatrixWorld(true);
+const eye=new t.Vector3(-.212,1.694,-1.765);
+const yoke=models.get('control_yoke');
+const consolePart=models.get('throttle_console');
+for(const deflection of [-1,0,1]){
+ for(const key of ['yokePivot','yokePivotCopilot']){
+   yoke.getObjectByName(key).rotation.z=deflection*.34;
+ }
+ app.aircraftGroup.updateMatrixWorld(true);
+ for(const x of [-.4,-.2,0,.2,.4])for(const y of [-.13,.13]){
+  for(const [u,v] of [[0,0],[.072,0],[-.072,0],[0,.072],[0,-.072]]){
+    const vector=new t.Vector3(x+u,2.15-.92+y+v,-2.631).sub(eye);
+    const ray=new t.Raycaster(eye,vector.clone().normalize(),0,vector.length());
+    const hits=ray.intersectObjects([yoke,consolePart,models.get('fuselage')],true);
+    assert(!hits.length,'Obstructed dial '+[x,y,u,v,deflection,hits[0]?.object.userData.partId]);
+  }
+ }
+}
+console.log('PASS cockpit sightlines');
+
 nodes.toFly.click();tick();assert.equal(app.mode,'fly');assert(flight.startEngine().ok);tick();
 for(let i=0;i<1800;i++){
  let s=flight.update(1/60,{pitch:flight.speedIAS>52&&flight.theta<.14?1:0,throttle:1,roll:0,yaw:0},false,0);

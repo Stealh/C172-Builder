@@ -136,6 +136,53 @@ function xp(name,mat){
  const g=XP.get(name);
  return group(g?mesh(g,mat):box(.6,.5,.75,mat));
 }
+// Cabin trim is part of the shell. The glare shield stays with the removable panel.
+function cabinTrim(root){
+  const lining=std(0x474648,.91,0), edge=std(0x292d30,.85,0), trim=std(0x777470,.81,.04);
+  const surface=(points,mat)=>{
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));
+    g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();mat.side=THREE.DoubleSide;
+    root.add(mesh(g,mat));
+  };
+  for(const d of [-1,1]){
+    const x=d*.53;
+    for(const z of [-2.71,-2.21,-1.71,-1.21]){
+      surface([[x,-.806,z],[x,-.806,z+.5],[d*.465,-1.525,z+.5],[d*.465,-1.525,z]],lining);
+    }
+    root.add(box(.034,.026,1.90,edge,x,-.815,-1.745),
+      box(.045,.065,.54,trim,d*.462,-1.03,-1.77),
+      box(.027,.032,.17,edge,d*.462,-.905,-1.89),
+      rod([d*.488,-.787,-2.785],[d*.465,-.269,-2.30],.031,trim),
+      rod([d*.508,-.81,-2.25],[d*.501,-.28,-2.28],.022,edge),
+      rod([d*.506,-.805,-1.31],[d*.5,-.294,-1.31],.024,trim));
+    // Quarter window follows the windshield pillar.
+    surface([[d*.49,-.80,-2.8],[d*.46,-.26,-2.31],[d*.505,-.26,-2.27],[x,-.81,-2.24]],
+      new THREE.MeshPhongMaterial({transparent:true,opacity:.13,depthWrite:false,color:0xbbd8e6}));
+    root.add(rod([d*.524,-.836,-2.68],[x,-.836,-2.23],.016,edge));
+  }
+  root.add(box(.995,.035,1.91,lining,0,-.268,-1.36),box(.985,.042,.055,edge,0,-.288,-2.295),box(.93,.46,.046,edge,0,-1.28,-2.673));
+}
+
+function panelTrim(panel){
+  const rubber=std(0x191d21,.91,.01),metal=std(0x343b40,.63,.17);
+  // A continuous tapered shroud runs from the gauge surround to the cowl.
+  const g=new THREE.BufferGeometry(),pts=[],idx=[];
+  const profile=[[.10,.269,.485],[.065,.299,.486],[-.086,.29,.487],[-.24,.217,.459],[-.39,.11,.41]];
+  for(const [z,y,w] of profile){
+    const row=pts.length/3;
+    for(const [x,h] of [[-w-.018,-.115],[-w-.018,y-.071],[-w+.025,y-.018],[-w+.086,y],[w-.086,y],[w-.025,y-.018],[w+.018,y-.071],[w+.018,-.115]])
+      pts.push(x,h,z);
+    if(row)for(let k=row;k<row+7;k++)idx.push(k-8,k,k+1,k-8,k+1,k-7);
+  }
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals();
+  rubber.side=THREE.DoubleSide;
+  panel.add(mesh(g,rubber),box(.94,.028,.08,rubber,0,.276,.076),
+    box(.966,.125,.11,metal,0,-.303,.02),box(.944,.013,.022,rubber,0,-.365,.08));
+  for(const x of [-.445,-.34,.34,.445])
+    panel.add(cyl(.007,.007,.008,std(0x9ca4a6,.5,.5),x,-.302,.078,'z',10));
+}
+
 const BUILDERS = {
   engine_mount: () => {
     const frame=group(),steel=std(0x596066,.43,.6);
@@ -180,7 +227,11 @@ const BUILDERS = {
     const b2 = new THREE.Mesh(blade, mat);
     b2.rotation.z = Math.PI;
     b1.castShadow = b2.castShadow = true;
-    return group(b1, b2);
+    const disc=new THREE.Mesh(new THREE.RingGeometry(.19,.95,72),
+      new THREE.MeshBasicMaterial({color:0x303338,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));
+    disc.name='propDisc';disc.visible=false;
+    const blades=group(b1,b2);blades.name='blades';
+    return group(blades,disc);
   },
 
   // Spinner centred on the propeller flange. The broad aft rim covers the hub,
@@ -237,6 +288,7 @@ const BUILDERS = {
     const panel = group(new THREE.Mesh(panelGeo, std(0x34383d, 0.72, 0.32)));
     panel.name = 'cockpitPanel';
     // The full-size panel shares the aircraft frame.
+    panelTrim(panel);
     buildDials(panel);
     return panel;
   },
@@ -247,8 +299,8 @@ const BUILDERS = {
     const buildYoke = (x, pivotName) => {
       const assembly = group();
       // Individual control column and panel mounting socket for each seat.
-      assembly.add(rod([x, 0.08, -0.34], [x, 0.10, -0.27], 0.052, std(0x34383d, 0.65, 0.25)));
-      assembly.add(cyl(0.065, 0.065, 0.035, std(0x181b1e, 0.55, 0.35), x, 0.095, -0.27, 'z', 20));
+      assembly.add(rod([x, 0.08, -0.34], [x, 0.10, -0.27], 0.028, std(0x34383d, 0.65, 0.25)));
+      assembly.add(cyl(0.042, 0.042, 0.035, std(0x181b1e, 0.55, 0.35), x, 0.095, -0.27, 'z', 20));
       assembly.add(rod([x, 0.085, -0.25], [x, 0.035, -0.035], 0.027, columnMat));
       assembly.add(rod([x, 0.035, -0.035], [x, -0.035, 0.025], 0.032, columnMat));
       const pivot = group(); pivot.name = pivotName;
@@ -267,7 +319,7 @@ const BUILDERS = {
       pivot.add(box(0.105, 0.075, 0.055, std(0x343a40, 0.5, 0.5), 0, -0.005, -0.006));
       pivot.add(box(0.055, 0.035, 0.035, std(0xb7bdc3, 0.35, 0.7), 0, -0.005, 0.026));
       pivot.position.set(x, -0.015, 0.025);
-      pivot.scale.setScalar(0.68);
+      pivot.scale.setScalar(0.54);
       assembly.add(pivot);
       return assembly;
     };
@@ -284,13 +336,14 @@ const BUILDERS = {
     const makeControl = (name, x, colour) => {
       root.add(box(0.030, 0.012, 0.16, std(0x111315), x, 0.075, 0)); // fixed slot plate in the box top
       const control = group(); control.name = name;
-      control.add(rod([0, 0, 0], [0, 0.14, 0], 0.007, std(0xb8bec4, 0.35, 0.75)));
-      control.add(cyl(0.022, 0.022, 0.04, std(colour), 0, 0.15, 0, 'y', 16));
+      control.add(rod([0, 0, 0], [0, 0.074, 0], 0.007, std(0xb8bec4, 0.35, 0.75)));
+      control.add(cyl(0.022, 0.022, 0.04, std(colour), 0, 0.084, 0, 'y', 16));
       control.position.set(x, 0.075, 0);
       root.add(control);
     };
     makeControl('throttleLever', -0.05, 0x202326);
     makeControl('mixtureLever', 0.05, 0xc43b31);
+    root.add(box(.205,.18,.32,std(0x242729),0,-.105,0));
     const flap=group(rod([0,0,0],[0,.09,0],.006,std(STEEL)),box(.054,.025,.04,std(PAINT),0,.09,0));
     flap.position.set(.13,.04,0);flap.name='flapLever';root.add(flap);
     return root;
@@ -348,6 +401,7 @@ function fuelTank(side) {
 export function buildPartModel(part) {
   const builder = BUILDERS[part.id];
   const g = detailedPart(part,TEX) ?? (builder ? builder() : group(box(...part.size,std(part.color))));
+  if(part.id==='fuselage')cabinTrim(g);
   const fit={engine:.75,oil_system:.65,alternator:.73,magnetos:.72,starter:.78,carburetor:.72}[part.id];
   if(fit)for(const child of g.children){child.scale.multiplyScalar(fit);child.position.multiplyScalar(fit)}
   g.userData.partId = part.id;

@@ -16,7 +16,7 @@ Use Next fit to find a part with satisfied dependencies. Select a name, then Loo
 
 - W/S or up/down for pitch, A/D for roll, Q/E for yaw. Invert pitch is available.
 - Shift/Ctrl for throttle, B for brakes, T/G for trim, F for flaps.
-- C cycles chase, cockpit and orbit. H centres the view. Click the view to look around. In cockpit view, point at the throttle or mixture and drag vertically.
+- C cycles chase, cockpit and orbit. H centres the view. Y hides or restores both yokes in cockpit view. Click the view to look around. In cockpit view, point at the throttle or mixture and drag vertically.
 - Choose a destination or mission in the flight panel. Wind is optional and blows from the west. The terrain is fictional and bounded. Turn back at the edge warning.
 - Reset returns to the departure runway with the original fuel load.
 

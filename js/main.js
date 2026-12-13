@@ -394,8 +394,18 @@ const orbitRadius = 12;
 let flapsDown = false;
 let seenWarnings = new Set();
 
+let hideYokes=false;
+function syncYokes(){
+  const inside=mode==='fly'&&cameraMode==='cockpit';
+  models.get('control_yoke').visible=!(inside&&hideYokes);
+  $('yokeView').classList.toggle('hidden',!inside);
+  $('yokeView').textContent=hideYokes?'Show yokes':'Hide yokes';
+}
+$('yokeView').onclick=()=>{hideYokes=!hideYokes;syncYokes()};
 function setCameraMode(next) {
-  cameraMode = next;
+  look.yaw=look.pitch=0;
+  camera.fov=next==='cockpit'?74:65;camera.updateProjectionMatrix();
+  cameraMode = next;syncYokes();
   document.querySelectorAll('[data-camera]').forEach(button => {
     button.classList.toggle('active', button.dataset.camera === cameraMode);
   });
@@ -415,6 +425,9 @@ function setMode(m) {
   keys.clear();leverGrab=null;
   document.body.classList.toggle('flying',m==='fly');
   if(m==='walk'){
+    camera.fov=65;syncYokes();
+    models.get('propeller').getObjectByName('propDisc').visible=false;
+    models.get('propeller').getObjectByName('blades').visible=true;
     engineAudio.stop();engineAudio.setStall(false);
     if(quickRestore){asm.fromJSON(quickRestore);quickRestore=null;applyBuildToScene();refreshAll()}
     actuate(models,{pitch:0,roll:0,yaw:0},{airborne:true},false,30);
@@ -767,6 +780,7 @@ window.addEventListener('keydown', e => {
       engineAudio.playOneShot(flapsDown ? 'flapsDown' : 'flapsUp');
       log(`Flaps ${flapsDown ? 'down' : 'up'}.`);
     }
+    if(k==='y'&&cameraMode==='cockpit')$('yokeView').click();
     if (k === 'c') {
       setCameraMode(cameraMode === 'chase' ? 'cockpit' : cameraMode === 'cockpit' ? 'orbit' : 'chase');
     }
@@ -848,7 +862,12 @@ function frame(now) {
     const text=snap.crashed?'Impact  /  Reset flight':snap.warnings.join('  ·  ');
     if(warning.textContent!==text)warning.textContent=text;
     const prop = models.get('propeller');
-    if (prop && snap.engineRunning) prop.rotation.z += dt * (30 + 60 * snap.throttle);
+    if(prop){
+      const disc=prop.getObjectByName('propDisc'),blades=prop.getObjectByName('blades');
+      blades.rotation.z=(blades.rotation.z+dt*snap.rpm*Math.PI/30)%(Math.PI*2);
+      disc.visible=snap.engineRunning&&snap.rpm>500;
+      blades.visible=!disc.visible;disc.material.opacity=.085+.045*snap.throttle;
+    }
 
     // Physical cockpit controls mirror the live flight inputs.
     const yokeModel = models.get('control_yoke');
@@ -884,10 +903,10 @@ function frame(now) {
       camera.position.lerp(target, 1-Math.exp(-dt*7));
       camera.lookAt(aircraftGroup.position);
     } else if (cameraMode === 'cockpit') {
-      const pos = aircraftGroup.position.clone().add(new THREE.Vector3(-0.24, -0.38, -1.85).applyEuler(aircraftGroup.rotation));
+      const pos = aircraftGroup.position.clone().add(new THREE.Vector3(-.212, -.456, -1.765).applyEuler(aircraftGroup.rotation));
       camera.position.copy(pos);
       // Look slightly down so the instrument panel sits in the lower middle of the view
-      camera.quaternion.copy(aircraftGroup.quaternion);camera.rotateX(-.21);
+      camera.quaternion.copy(aircraftGroup.quaternion);camera.rotateX(-.337);
     } else {
       const horizontalRadius = orbitRadius * Math.cos(orbitPitch);
       camera.position.set(
