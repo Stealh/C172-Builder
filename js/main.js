@@ -1,3 +1,4 @@
+import {tablet} from './efb.js';
 import {accessControls,labels} from './access.js';
 import {Career,dollars,reward} from './career.js';
 import {workshop} from './workshop.js';
@@ -541,7 +542,8 @@ function setMode(m) {
   $('ramp').classList.toggle('hidden',m!=='apron');
   $('deskBtn').classList.toggle('hidden',m!=='walk');
   $('flightAlert').textContent='';
-  if(m!=='fly')tracker.cancel();
+  $('efbToggle').classList.toggle('hidden',m!=='fly');
+  if(m!=='fly'){endJob();efb.reset()}
   document.body.classList.remove('clean');
   mode = m;
   showAccess(false);
@@ -604,7 +606,7 @@ function setMode(m) {
     $('hintBar').style.display = 'none';
     $('crosshair').style.display = 'none';
     socketMarker.visible = false;
-    refreshCheck();
+    refreshCheck();jobInfo();
     if(m==='apron')enterApron();
   }
 }
@@ -902,7 +904,7 @@ $('invertPitch').onchange = e => {
   log(`Pitch controls ${invertedPitch ? 'inverted' : 'normal'}.`);
 };
 function resetSortie(){
-  career.resetTrip();
+  career.resetTrip();efb.reset();manualTarget=null;$('navSelect').value='';
   engineAudio.stop();engineAudio.setStall(false);flight.reset();throttleSetting=0;mixtureSetting=0;
   Object.assign(flight,{px:stand.x,pz:stand.z,heading:stand.heading});
   startup.reset();drawStarter('Set the parking brake');
@@ -913,27 +915,50 @@ $('resetFlight').onclick = () => { if(career.due(asm).length){setMode('walk');us
 
 // Navigation and missions
 const tracker = new MissionTracker(airportById);
+const efb=tablet(flight,tracker);
 let manualTarget = null;
+function endJob(){tracker.cancel();asm.payload=null}
+function jobInfo(){
+  const m=tracker.mission||MISSIONS.find(m=>m.id===$('missionSelect').value)||MISSIONS[0];
+  $('jobInfo').textContent=m.route.join(' → ')+' · '+dollars(reward(m))+' · '+m.desc+
+    (m.lb?' · '+Math.round(asm.payload?.lb||m.lb)+' lb':'');
+}
+$('missionSelect').onchange=jobInfo;
 $('navSelect').add(new Option('None', ''));
 for (const ap of AIRPORTS) $('navSelect').add(new Option(`${ap.ident} · ${ap.name}`, ap.id));
 for (const m of MISSIONS) $('missionSelect').add(new Option(`${dollars(reward(m))} · ${m.name} (${m.route.length} leg${m.route.length > 1 ? 's' : ''})`, m.id));
 $('missionSelect').title = MISSIONS.map(m => `${m.name}: ${m.desc}`).join('\n');
 $('navSelect').onchange = e => {
   manualTarget = e.target.value ? airportById(e.target.value) : null;
-  if (tracker.active) { tracker.cancel(); log('Mission cancelled. Navigating direct.'); }
+  efb.tune(manualTarget?.vor||'');
 };
 $('startMission').onclick = () => {
   const m = MISSIONS.find(x => x.id === $('missionSelect').value);
   if (!m) return;
-  tracker.start(m);
+  if(tracker.active)return log('Finish or cancel the current mission first.','bad');
+  if(flight.airborne||flight.speedIAS>5||flight.crashed)return log('Park to accept a mission.','bad');
+  if(m.kind==='Passenger'&&asm.occupied.copilot)return log('The passenger needs the copilot seat.','bad');
+  asm.payload=m.lb?{lb:m.lb,arm:m.arm}:null;
+  const wb=asm.weightAndBalance();
+  if(!wb.weightOk||!wb.cgOk){asm.payload=null;return log('Load exceeds weight or balance limits.','bad')}
+  tracker.start(m);jobInfo();efb.tune(tracker.target.vor);
   manualTarget = null;
   $('navSelect').value = '';
   log(`Mission started: ${m.name}. ${m.desc}`, 'good');
 };
-$('cancelMission').onclick = () => { if (tracker.active) { tracker.cancel(); log('Mission cancelled.'); } };
+$('cancelMission').onclick = () => { if(tracker.active){if(flight.airborne||flight.speedIAS>5)return log('Park before cancelling.');endJob();jobInfo();log('Mission cancelled.')} };
 
 // ---------- Keyboard ----------
 window.addEventListener('keydown', e => {
+  if(mode==='fly'&&e.code==='KeyZ'){efb.ap.off('Manual');return}
+  if(mode==='fly'&&e.code==='KeyM'&&!e.repeat){
+    if($('menu').classList.contains('hidden')){keys.clear();efb.toggle()}
+    return;
+  }
+  if(mode==='fly'&&efb.open&&e.target.matches('input[type=number]')){
+    if(e.key==='Enter'||e.key==='Escape')e.target.blur();
+    return;
+  }
   if(desk.opened){if(e.key==='Escape')desk.close();return}
   if(!$('menu').classList.contains('hidden')||e.target.matches('input[type=text],input[type=search]'))return;
   if(e.code.startsWith('Arrow'))e.preventDefault();
@@ -1049,11 +1074,13 @@ function frame(now) {
     drawStarter(startup.step(dt,flight,throttleSetting,mixtureSetting));
     if(!wasRunning&&flight.engineRunning){engineAudio.start();log('Engine running. Check oil pressure.')}
     if(wasRunning&&!flight.engineRunning){engineAudio.stop();log('Engine stopped.')}
+    efb.ap.steer(flight,flightControls);
     const snap = flight.update(dt, { ...flightControls, throttle: throttleSetting * mixtureSetting }, flapsDown, groundFt);
     if(!snap.crashed&&world.hits(snap.px,snap.msl*FT_M,snap.pz)){
       flight.crashed=snap.crashed=true;flight.stopEngine();snap.engineRunning=false;engineAudio.stop();
       snap.warnings.push('Obstacle impact. Reset the flight.');
     }
+    flightControls.noseAngle=flightControls.yaw*Math.atan(1.66/flight.taxiRadius)*Math.min(1,4.5*flight.taxiRadius/Math.max(1,(snap.tas*.514444)**2));
     actuate(models,flightControls,snap,flapsDown,dt);
     if(!snap.engineRunning&&!snap.crashed){
       if(startup.primedStart)snap.rpm=390+55*Math.sin(startup.crank*31);
@@ -1147,17 +1174,23 @@ function frame(now) {
     $('throttleValue').textContent = `${Math.round(throttleSetting * 100)}%`;
     $('fuelValue').textContent = `${Math.round(snap.fuel)} LB`;
 
+    if(efb.ap.enabled&&efb.ap.gs)snap.ilsCaptured=efb.ap.station.id;
+    if(snap.crashed){efb.ap.off('Impact');asm.payload=null}
+    efb.paint(snap);
     const missionEvent = tracker.update(snap);
     if (missionEvent?.type === 'leg') {
-      const next = tracker.target;
+      const next = tracker.target;efb.tune(next.vor);
+      if(tracker.mission.id==='mail')asm.payload.lb-=50;
+      jobInfo();
       log(`Landed at ${missionEvent.airport.ident}. Next leg: ${next.name} (${next.ident}).`, 'good');
     }
     if(missionEvent?.type==='complete'){
+      asm.payload=null;jobInfo();
       const pay=career.complete(missionEvent.mission);
       refreshAccount();
       log('Mission complete · '+missionEvent.name+' · +'+dollars(pay),'good');
     }
-    const navTarget = tracker.active ? tracker.target : manualTarget;
+    const navTarget = tracker.active ? tracker.target : efb.ap.station||manualTarget;
     let navText = '';
     if (navTarget) {
       const s = navSolution(snap, navTarget);
@@ -1223,7 +1256,7 @@ function openMenu(open) {
   document.body.classList.toggle('home',open);
   $('menu').classList.toggle('hidden', !open);
   if (open && lock.isLocked) lock.unlock();
-  if(open&&mode==='fly'){startup.release();engineAudio.update(0,0,false);engineAudio.setStall(false)}
+  if(open&&mode==='fly'){efb.toggle(false);startup.release();engineAudio.update(0,0,false);engineAudio.setStall(false)}
   $('menuClose').textContent=mode==='apron'?'Resume walkaround':mode==='fly'?'Resume flight':'Enter hangar';
   $('menuContinue').disabled = !saves.getItem(SAVE_KEY);
 }

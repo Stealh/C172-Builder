@@ -76,6 +76,7 @@ export class Assembly {
     if (this.occupied.pilot) add(OCCUPANT_WEIGHT_LB, 37);
     if (this.occupied.copilot) add(OCCUPANT_WEIGHT_LB, 37);
 
+    if(this.payload)add(this.payload.lb,this.payload.arm);
     const cg = weight > 0 ? moment / weight : 0;
     const { cgForwardLimit, cgAftLimit, maxGrossWeight } = this.aircraft;
     const cgOk = cg >= cgForwardLimit && cg <= cgAftLimit;

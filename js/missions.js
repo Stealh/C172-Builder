@@ -30,6 +30,7 @@ export class MissionTracker {
   }
 
   start(mission) {
+    this.captured=false;
     this.mission = mission;
     this.index = 0;
     this.wasAirborne = false;
@@ -43,8 +44,11 @@ export class MissionTracker {
   update(snap) {
     if (!this.mission) return null;
     if(snap.crashed){this.cancel();return null}
+    if(snap.ilsCaptured===this.target?.id)this.captured=true;
     if (snap.airborne) { this.wasAirborne = true; return null; }
     if (!this.wasAirborne) return null;
+    if(this.mission.kind==='Training'&&!this.captured)return null;
+    if(this.mission.lb&&snap.speed>5)return null;
     const t = this.target;
     if (!t) return null;
     const a=t.heading*Math.PI/180,dx=snap.px-t.x,dz=snap.pz-t.z;

@@ -64,3 +64,16 @@ The account and condition are shared by all builds and Quick flight in this brow
 With the fuselage fitted, open **Doors & cowls** in the hangar or during an apron walkaround. Aim at either cabin door or cowling and press **O** to open or close it. **X** detaches the upper or lower cowling independently and stores it for refitting. All other fitted parts stay in place.
 
 In the hangar, aim at the exposed engine and press **E** or select **Service engine** to review work at the parts desk. Use **Refit** for an individual panel or **Refit & close all** before departing or boarding. Wait for the hinges to finish moving. Access positions are temporary and reset on reload.
+
+## EFB and autopilot
+
+Press M after boarding. The game continues while the EFB is open. The taxi radius defaults to 10 m at low speed. The selector below the moving map also offers 18 m and 58 m. Q and E steer. The nosewheel becomes less sensitive with speed.
+
+All frequencies are fictional. Select the airport identifier to preview its runway and green final approach line. Click a frequency to tune NAV1 or enter MHz and choose Tune. The map shows your aircraft in gold and mission legs in purple.
+
+- HDG + ALT tracks a selected heading and altitude in feet MSL.
+- NAV + ALT tracks directly to the tuned VOR with wind correction. The EFB shows bearing to the station, distance and outbound radial. Near the station the AP holds heading.
+- APR arms the inbound localizer and 3° glide slope. Tune ILS, set the displayed final fix altitude and approach the green line near the indicated course from below the glide slope. Watch LOC and GS for capture. The AP disconnects at 100 ft above field elevation. Land manually.
+- Engage above 75 ft AGL and 55 kt with the engine running. Manage power, terrain clearance, speed and flaps yourself. Z, AP OFF or manual flight inputs disconnect.
+
+Accept jobs while parked. Passengers need the front passenger seat available. Cargo and passenger weight affects flight performance. Stop below 5 kt on each delivery runway. The mail route unloads 50 lb per stop. The home ILS exercise requires glide slope capture. Cancel while parked to unload without payment.

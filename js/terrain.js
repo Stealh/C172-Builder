@@ -65,6 +65,7 @@ function localCoords(pad, x, z) {
 export function nearAirport(x, z, margin = 0) {
   return PADS.some(pad => {
     const { u, v } = localCoords(pad, x, z);
+    if(v < 0 && v > -4200 && Math.abs(u)<100+margin)return true;
     return Math.abs(u) < PAD_HALF_WIDTH + margin && Math.abs(v) < pad.ap.runway / 2 + PAD_EXTRA + margin;
   });
 }
@@ -78,6 +79,14 @@ export function terrainHeight(x, z) {
     const dz = Math.max(0, Math.abs(v) - (pad.ap.runway / 2 + PAD_EXTRA));
     const t = smooth(60, 560, Math.hypot(dx, dz));
     h = pad.ap.elevM * (1 - t) + h * t;
+  }
+  // Blend high terrain down below each inbound three-degree final.
+  for(const pad of PADS){
+    const {u,v}=localCoords(pad,x,z),d=-v-pad.ap.runway/2;
+    if(d<0||d>4100||Math.abs(u)>350)continue;
+    const ceiling=pad.ap.elevM+Math.max(0,d*.045-20);
+    const influence=(1-smooth(100,350,Math.abs(u)))*(1-smooth(3650,4100,d));
+    h-=Math.max(0,h-ceiling)*influence;
   }
   return h;
 }

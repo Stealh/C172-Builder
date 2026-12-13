@@ -223,7 +223,33 @@
 <link rel="stylesheet" href="js/skyhawk.css"></head>
 <body class="home">
   <div id="view"></div>
-  <div id="flightAlert" role="status"></div><div id="crosshair"></div>
+  <aside id="tablet" class="hidden" aria-label="Electronic flight bag">
+    <header><strong>SKYHAWK / EFB</strong><button id="efbClose">Close · M</button></header>
+    <div id="flightData"></div>
+    <section>
+      <div id="apStatus">Manual</div>
+      <div class="bugs"><label>Heading °<input id="apHeading" type="number" min="0" max="360" value="360"></label>
+      <label>Altitude MSL<input id="apAltitude" type="number" min="0" max="10000" step="50" value="1500"></label>
+      <button id="apOff">AP OFF</button></div>
+      <div class="efbRow"><button id="apHDG">HDG + ALT</button><button id="apNAV">NAV + ALT</button><button id="apAPR">APR</button></div>
+      <small>Manual throttle · Z disconnects · Land manually below 100 ft</small>
+    </section>
+    <div id="radioStatus"></div>
+    <div class="efbRow"><input type="number" min="108" max="117.95" step="0.05" id="radioInput" placeholder="MHz" aria-label="NAV1 MHz"><button id="tuneNav">Tune</button><button id="legTune">Tune leg</button></div>
+    <div id="fieldInfo"></div>
+    <div class="efbRow"><button id="directVor">Tune VOR</button><button id="selectIls">Tune ILS</button></div>
+    <div id="needles"><i id="locBar"></i><i id="gsBar"></i></div>
+    <div id="guide"></div>
+    <small id="intercept"></small>
+    <details open><summary>Airports · select a frequency</summary>
+      <table><thead><tr><th>Field</th><th>RWY</th><th>Ft</th><th>VOR</th><th>ILS</th></tr></thead><tbody id="directory"></tbody></table>
+    </details>
+    <svg id="movingMap" viewBox="0 0 300 300" aria-label="North-up moving map"></svg>
+    <small>Gold aircraft · Green final approach · Purple mission route</small>
+    <label>Taxi steering <select id="steering"><option value="10">Tight · 10 m</option><option value="18">Normal · 18 m</option><option value="58">Wide · 58 m</option></select></label>
+  </aside>
+  <div id="apStrip"></div>
+  <div id="flightAlert"  role="status"></div><div id="crosshair"></div>
 
   <div id="topbar">
     <div class="brand">C172 <span>Build &amp; Fly</span></div>
@@ -234,6 +260,7 @@
     <button class="btn hidden" id="accessBtn">Doors &amp; cowls</button>
     <button class="btn" id="deskBtn">Parts desk</button><span id="wallet"></span>
     <div id="modeTitle"></div>
+    <button class="btn hidden" id="efbToggle">EFB · M</button>
     <button class="btn" id="togglePanels">Panels · P</button><button class="btn" id="menuBtn">Menu</button>
   </div>
 
@@ -349,7 +376,7 @@
           <button class="btn small" id="cancelMission">Cancel</button>
         </div>
         <div class="inline" style="margin-top:8px;"><span>Fly to</span><select id="navSelect"></select></div>
-        <div id="navInfo" class="small" style="margin-top:6px;"></div>
+        <div id="jobInfo" class="small"></div><div id="navInfo" class="small" style="margin-top:6px;"></div>
       </div>
       <div class="small" style="margin-top:8px;">
         <kbd>W/Z</kbd><kbd>S</kbd> pitch · <kbd>A/Q</kbd><kbd>D</kbd> roll · <kbd>Q/A</kbd><kbd>E</kbd> rudder ·

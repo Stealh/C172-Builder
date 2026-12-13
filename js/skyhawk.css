@@ -97,3 +97,21 @@ body.home>:not(#menu):not(#view):not(script){display:none!important}
 #accessPanel button:disabled{opacity:.55}
 #accessPanel small{color:#ffda90;line-height:1.45}
 @media(max-width:1210px){#modeTitle{display:none}}
+
+#tablet{position:fixed;left:12px;top:65px;width:min(365px,94vw);max-height:calc(100vh - 82px);overflow:auto;overscroll-behavior:contain;background:#0c1a25fa;color:#e3edf6;border:5px solid #263541;border-radius:20px;padding:13px;font:13px/1.5 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;box-shadow:0 12px 40px #0007;z-index:32;pointer-events:auto;scrollbar-width:thin}
+#tablet header,#tablet .bugs,#tablet .efbRow,#tablet label{display:flex;align-items:center;gap:6px;justify-content:space-between;margin:6px 0}
+#tablet .bugs label{display:grid;gap:2px;flex:1;margin:0;font-size:11px}
+#tablet section{background:#152a38;padding:10px;border-radius:10px;margin:9px 0}
+#tablet button,#tablet input,#tablet select{box-sizing:border-box;min-width:0;padding:7px;border-radius:6px;color:#dcf4ff;background:#213e51;border:1px solid #385366;font:600 12px 'Segoe UI',sans-serif}
+#tablet button{cursor:pointer}#tablet button:hover{background:#30607a}
+#tablet .efbRow>*{flex:1}#tablet input{width:100%;background:#081620}
+#tablet #apOff{color:#ffb199}#tablet #apStatus,#tablet #radioStatus,#tablet #flightData,#tablet #guide{color:#91f2d5}
+#tablet small{display:block;color:#abc0d0;font-size:11px}
+#tablet summary{cursor:pointer;margin:9px 0;color:#ffce85}
+#tablet table{width:100%;text-align:center;font-size:12px}
+#tablet td button{width:100%;padding:5px}
+#tablet svg{width:100%;background:repeating-linear-gradient(0deg,#203443 0 1px,transparent 1px 44px),repeating-linear-gradient(90deg,#203443 0 1px,#102230 1px 44px);border-radius:8px;fill:white;font-size:10px;margin-top:8px}
+#needles{height:48px;position:relative;background:linear-gradient(90deg,transparent 49.7%,#526878 50%,transparent 50.3%),linear-gradient(transparent 48%,#526878 50%,transparent 52%),#06131c;border-radius:6px;margin:6px 0}
+#needles i{position:absolute;background:#77ead2}#locBar{width:2px;height:100%}#gsBar{height:2px;width:100%}
+.flying #apStrip:not(:empty){position:fixed;top:108px;left:50%;transform:translateX(-50%);background:#0b1c28e8;color:#8effdc;font:600 12px monospace;border-radius:8px;padding:7px 12px;z-index:8;pointer-events:none}
+#jobInfo{color:#efcc95;margin-top:6px}

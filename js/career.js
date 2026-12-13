@@ -7,7 +7,7 @@ const prices={
 };
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
 export const dollars=n=>usd.format(n);
-export const reward=m=>({hop:1250,valley:4100,mountain:4800,tour:8200}[m.id]||1200*m.route.length);
+export const reward=m=>m.pay||({hop:1250,valley:4100,mountain:4800,tour:8200}[m.id]||1200*m.route.length);
 export class Career {
   constructor(parts,storage){
     this.storage=storage;

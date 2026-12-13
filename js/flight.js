@@ -44,7 +44,7 @@ const TRIM_DEG = 4;               // angle of attack change per unit trim, degre
 const KP = 3.15;                  // aileron roll moment per unit deflection
 const KPD = 3.0;                  // roll damping
 const RUDDER_RATE = 6;            // deg/s of heading change per unit rudder at reference speed
-const NOSEWHEEL_RATE = 12;        // deg/s on the ground
+const TAXI_RADIUS = 10; // metres at full lock and low speed
 
 const deg = r => r * 180 / Math.PI;
 const rad = d => d * Math.PI / 180;
@@ -58,6 +58,7 @@ export class Flight {
 
   reset() {
     this.flapRatio=0;
+    this.taxiRadius=TAXI_RADIUS;
     this.tas = 0;          // ft/s true airspeed
     this.gamma = 0;        // rad, flight path angle (+ climbing)
     this.theta = 0;        // rad, pitch attitude (+ nose up)
@@ -252,7 +253,9 @@ export class Flight {
 
       // Steering: nose wheel with rudder, little turn from bank on the ground
       if (hasRudder && this.tas > 1) {
-        this.heading = (this.heading + controls.yaw * NOSEWHEEL_RATE * h * clamp(this.tas / 40, 0, 1) + 360) % 360;
+        const velocity=this.tas*FT_M;
+        const steeringRate=Math.min(32,deg(velocity/this.taxiRadius),deg(4.5/velocity));
+        this.heading = (this.heading + controls.yaw * steeringRate * h + 360) % 360;
       }
 
       // Liftoff: the wings carry the weight at a sensible nose-up attitude

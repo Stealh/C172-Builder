@@ -278,4 +278,61 @@ Object.assign(flight,{px:dest.x,pz:dest.z,msl:dest.elevFt,groundFt:dest.elevFt})
 tick();tick();assert.equal(career.cash,beforePay+reward(MISSIONS[0]));
 assert.equal(new Career(aircraft.parts,window.localStorage).cash,career.cash);
 console.log('PASS apron, wear, repair limits, replacement, grounding, saved account and single mission payout');
+nodes.toWalk.click();nodes.quickFlight.click();nodes.board.click();tick();
+nodes.efbToggle.click();assert(!nodes.tablet.classList.contains('hidden'));
+const unloaded=asm.weightAndBalance().weight;
+for(const id of ['courier','shuttle','mail']){
+ nodes.missionSelect.value=id;nodes.startMission.click();
+ assert(tracker.active);assert(asm.weightAndBalance().weight>unloaded);
+ nodes.cancelMission.click();assert.equal(asm.weightAndBalance().weight,unloaded);
+}
+nodes.radioInput.value='113.40';nodes.tuneNav.click();
+assert(nodes.radioStatus.textContent.includes('RDG VOR'));
+nodes.efbClose.click();assert(nodes.tablet.classList.contains('hidden'));
+assert.equal(new Set(AIRPORTS.flatMap(a=>[a.ils,a.vor])).size,AIRPORTS.length*2);
+assert.equal(AIRPORTS.length,9);
+{
+const {Autopilot,approach}=await import('app/autopilot.js');
+const {AIRPORTS}=await import('app/airports.js');
+for(const a of AIRPORTS){
+ flight.reset();flight.startEngine();const ap=new Autopilot();
+ const h=a.heading*Math.PI/180,d=a.runway/2+3100;
+ Object.assign(flight,{windKt:5,airborne:true,msl:a.elevFt+540,altitude:540,tas:132,theta:.075,px:a.x-d*Math.sin(h)+60*Math.cos(h),pz:a.z+d*Math.cos(h)+60*Math.sin(h),heading:a.heading,throttle:.3});
+ ap.hdg=a.heading;ap.alt=a.elevFt+540;ap.tune(a.ils);
+ ap.engage('APR',flight.snapshot());
+ let loc=false,gs=false,clear=true;
+ for(let i=0;i<6200;i++){
+ const u={pitch:0,roll:0,yaw:0,trim:0,brake:0,throttle:.13};
+ ap.steer(flight,u);loc||=ap.loc;gs||=ap.gs;
+ const s=flight.update(1/60,u,false,world.heightAt(flight.px,flight.pz)/.3048);
+ if(world.hits(s.px,s.msl*.3048,s.pz))clear=false;
+ if(!ap.enabled||i===6199){
+ const g=approach(s,a);
+ assert(loc&&gs&&clear&&!s.crashed&&!ap.enabled&&Math.abs(g.cross)<12&&Math.abs(g.above)<12&&Math.abs(s.msl-a.elevFt)<3+100&&s.msl-a.elevFt>97,a.id);
+ console.log('FINAL',a.id,loc,gs,clear,ap.status,Math.round(s.msl-a.elevFt),Math.round(g.cross),Math.round(g.above));
+ break;
+ }
+ }
+}
 
+}
+
+{
+ const {Autopilot}=await import('app/autopilot.js');
+ const inputs=()=>({pitch:0,roll:0,trim:0,yaw:0,throttle:.62,brake:0});
+ flight.reset();flight.tas=10;flight.windKt=0;
+ flight.update(.05,{...inputs(),yaw:1},false,0);
+ assert(flight.heading>.8&&flight.heading<1);
+ flight.reset();flight.startEngine();
+ Object.assign(flight,{windKt:0,airborne:true,msl:1100,altitude:1100,tas:132,theta:.075,px:0,pz:3800,heading:0,throttle:.6});
+ const ap=new Autopilot();ap.hdg=60;ap.alt=1400;
+ assert(!ap.engage('NAV',flight.snapshot()));assert(ap.engage('HDG',flight.snapshot()));
+ for(let i=0;i<4200;i++){const u=inputs();ap.steer(flight,u);flight.update(1/60,u,false,0)}
+ assert(ap.enabled&&Math.abs(flight.msl-1400)<20&&Math.abs(flight.heading-60)<2);
+ ap.tune(113);assert(ap.engage('NAV',flight.snapshot()));
+ const range=()=>Math.hypot(flight.px,flight.pz),initial=range();
+ for(let i=0;i<1800;i++){const u=inputs();ap.steer(flight,u);flight.update(1/60,u,false,0)}
+ assert(range()<initial-300);
+ ap.steer(flight,{...inputs(),roll:1});assert(!ap.enabled);
+ console.log('PASS steering, payload, EFB tuning, HDG/ALT, NAV, override and nine ILS approaches');
+}

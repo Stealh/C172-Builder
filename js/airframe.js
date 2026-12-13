@@ -139,6 +139,10 @@ export function actuate(models,ctrl,snap,down,dt){
   }
   for(const key of ['noseTyre','leftTyre','rightTyre']){
     const node=models.get('wheels')?.getObjectByName(key);
+    if(node&&key==='noseTyre'){
+      node.rotation.order='YXZ';
+      node.rotation.y+=((snap.airborne?0:-(ctrl.noseAngle||0))-node.rotation.y)*Math.min(1,dt*10);
+    }
     if(node&&!snap.airborne)node.rotation.x=(node.rotation.x-dt*snap.tas*.514444/(key==='noseTyre'?.186:.215))%(2*Math.PI);
   }
 }
