@@ -145,13 +145,13 @@ export function buildHangar() {
   const floorSpots = [];
   let bay = 1;
   for (const x of [-9, 9, 15]) {
-    for (const z of [-12, -6, 0, 6]) {
+    for (const z of [-9.5, -4.5, 0, 6]) {
       floorSpots.push({ x, y: 0, z, label: `Floor bay ${bay}` });
       bay++;
     }
   }
   // Extra bays for parts too big for a rack bin (fin, propeller, tanks, seats, rudder).
-  for (const [x, z] of [[-3, -6], [3, -6], [-3, 0], [3, 0], [-3, 6], [3, 6], [-3, 9], [3, 9]]) {
+  for (const [x, z] of [[-3, -6], [3, -6], [-4, -3.4], [4, -3.4], [-3, 6], [3, 6], [-3, 9], [3, 9], [8, 9], [11, 9], [14, 9], [14, 11], [8, -2.5], [12, -2.5], [-12, 4], [-12, 8]]) {
     floorSpots.push({ x, y: 0, z, label: `Floor bay ${bay}` });
     bay++;
   }
@@ -174,6 +174,13 @@ export function buildHangar() {
   stand.position.set(-7.5, 0, 9);
   root.add(stand);
 
+  // Mark the assembly area and add flush inspection-bay guides.
+  const stripe=std(0xe4b455,.83);
+  for(const x of [-5.95,5.95])for(let z=-4;z<=4;z+=2)
+    add(box(.085,.006,1.35,stripe,x,.004,z));
+  for(const z of [-4.7,4.7])for(let x=-5;x<=5;x+=2)
+    add(box(1.35,.006,.085,stripe,x,.004,z));
+  for(const x of [-.4,.4])add(box(.05,.006,8,std(0xc8ced0),x,.005,0));
   return { root, colliders, floorSpots, rackSpots, dollies, halfX: HALF_X, halfZ: HALF_Z };
 }
 

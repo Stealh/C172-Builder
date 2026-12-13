@@ -1,61 +1,36 @@
-# C172 Build & Fly
+# Skyhawk | C172 Build & Fly
 
-A browser game where you build a Cessna 172 Skyhawk from individual parts, then fly it.
+A browser-based Cessna workshop and flying game with 35 installable parts, animated control surfaces, a textured undercarriage, five fictional airfields and a procedural landscape. Three.js r160 is included under vendor/LICENSE. The default build uses the repository's existing meshes and textures.
 
-## Run it
+## Start
 
-Browsers block ES modules opened from `file://`, so serve the folder:
+Serve this folder with `python -m http.server 8000` and open http://localhost:8000. Alternatively, run `python tools/portable.py` and open the resulting Skyhawk.html in current desktop Edge or Chrome with hardware acceleration enabled. It is self-contained. No installation or server is needed. Browser saves are local to the browser and may change if you move or rename the HTML file.
 
-```
-cd c172-game
-python3 -m http.server 8000
-```
+Quick flight temporarily assembles a complete aircraft. Select Start engine, hold Shift for power, and use short nose-up inputs as the game reaches about 53 indicated knots. Return to Hangar to restore your earlier build. Use P for a clearer view. Escape releases the mouse. The menu pauses play.
 
-Then open http://localhost:8000. Three.js loads from unpkg, so you need an internet connection.
+## Workshop
 
-## How to play
+Use Next fit to find a part with satisfied dependencies. Select a name, then Look at part to point the camera at its storage position. Select Install or Remove directly, or click the 3D view to capture the mouse. Walk using WASD (physical positions), pick up with E, move to the marked mount and press E again. X removes an installed part if its dependents have already been removed. G puts it down. Heavy items use a dolly. Click Locked or In use to see the dependency in the log. Instant assemble fits the full set. Pre-flight checks block incomplete builds.
 
-1. **Build.** Install parts from the parts bin on the left. A part shows "Install" only when its prerequisites are in place. Click a part's name to see its description and requirements.
-2. **Balance.** The right panel shows total weight and the center of gravity (CG). Set fuel level, pilot and copilot to see how the CG moves.
-3. **Pre-flight & fly.** Once the checklist passes, click *Pre-flight & fly*, then *Start engine*.
-   - Controls: W/S or arrows = pitch, A/D = roll, Q/E = rudder, Shift/Ctrl = throttle, F = flaps, C = camera.
-4. **Save.** Builds auto-save to your browser. *Save build* and *Load build* also work.
+## In-game flight controls
 
-## Files
+- W/S or up/down for pitch, A/D for roll, Q/E for yaw. Invert pitch is available.
+- Shift/Ctrl for throttle, B for brakes, T/G for trim, F for flaps.
+- C cycles chase, cockpit and orbit. H centres the view. Click the view to look around. In cockpit view, point at the throttle or mixture and drag vertically.
+- Choose a destination or mission in the flight panel. Wind is optional and blows from the west. The terrain is fictional and bounded. Turn back at the edge warning.
+- Reset returns to the departure runway with the original fuel load.
 
-| File | Purpose |
-| --- | --- |
-| `index.html` | Layout, styles, import map for Three.js |
-| `js/parts.js` | **Data only.** Every part: weight, arm, prerequisites, 3D shape. Add aircraft here. |
-| `js/assembly.js` | Install/remove rules, weight and balance, engine-start and flight checks, save/load |
-| `js/flight.js` | Simplified flight model that reads which parts are installed and working |
-| `js/main.js` | Rendering, UI, cameras, input, game loop |
+## Development
 
-## Adding another aircraft
+The editable entry point is index.html. Serve the project root using a local web server when working on the modules. The offline HTML is built from the same sources. Run these commands from this directory.
 
-1. Copy `C172` in `parts.js` into a new object with its own parts, weights, arms, and CG envelope.
-2. Register it in the `AIRCRAFT` map in `main.js`.
-3. Update the required-parts lists in `assembly.js` if the new aircraft needs different ones. These lists are C172-specific for now.
+    python tools/portable.py
+    node tools/check.mjs
 
-## Implemented
+The automated test requires Node 24 and uses real Three.js scene geometry with mock browser elements, texture loading and renderer. It checks logic and geometry, not GPU pixels, audio playback or mouse lock. ## Optional local models
 
-- All C172 parts from the spec that the data file covers: airframe, powerplant, landing gear, fuel, electrical, cockpit controls, instruments, avionics, pitot/static, antenna.
-- Dependency-ordered installation, with clear error messages for wrong order, and blocked removal when other parts depend on a part.
-- Live weight and balance with CG envelope check and a chart.
-- Engine start check (fuel, oil, ignition, electrical, throttle, starter).
-- Pre-flight check that lists missing parts and envelope violations.
-- Simplified flight: throttle, stall speed (reduced with flaps), pitch and roll from elevators and ailerons, rudder yaw, fuel burn.
-- Failure symptoms: no oil system (engine seizes), no magnetos (engine quits), no alternator (battery warning), no fuel selector (no fuel flow), missing cowling (rattle), no landing gear (no ground roll), hard landing damage, stall warning, CG out of envelope.
-- Chase, cockpit and workshop orbit cameras.
-- Save and load in the browser.
+If you have the matching X-Plane 12 C172 SP installed, use the importer below for the original split normals, rear seats and glazing. Replace the path with your installation folder.
 
-## Known limitations
+    python tools/import_local.py "C:\Games\X-Plane 12\Aircraft\Laminar Research\Cessna 172 SP"
 
-- **Not a certified model.** Weights and arms are approximate and were tuned so that a normal pilot and fuel load land inside the envelope. Do not use them for real weight and balance.
-- **Flight model is simplified.** It is built to feel plausible and to respond to the right parts, not to match real aerodynamics.
-- **Instruments are text readouts** in the HUD, not drawn gauges. The panel parts exist in the build but do not yet show live needles.
-- **Part-by-part detail is limited.** Several subassemblies are simplified (for example, the oil system is a single part, and wiring is not routed).
-- **No part-close-up camera** yet. Parts can be selected by clicking them in the workshop.
-- **Assembly order is enforced through prerequisites only.** There is no tool-based install or torque step yet.
-- **Propeller and tail controls are cosmetic** beyond their flight effects.
-- Requires internet for Three.js from unpkg.
+Run `python tools/portable.py --local` for the enhanced offline version or append `?local=1` to the served URL. Keep the converted files and generated HTML local. The converter uses this revision's OBJ8 draw ranges and neutral poses. Other versions may need updated mappings. The flight model is a simplified point-mass game with approximate masses, engine, aerodynamics and collision bounds. Scenery is procedural, including the settlements and trees. This game is not a training simulator or a real flight-planning tool.

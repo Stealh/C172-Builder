@@ -220,10 +220,10 @@
     @media(max-width:650px) { #flightInstruments { bottom:104px; width:calc(100vw - 12px); justify-content:center; gap:3px; padding:5px; } .instrument { min-width:0; flex:1; padding:6px 3px; } .instrument-label { font-size:7px; letter-spacing:.06em; } .instrument-value { font-size:17px; } .instrument-value small { font-size:8px; } .instrument-sub { font-size:7px; } .attitude-instrument { min-width:78px; } .horizon-window { width:66px; height:48px; } .attitude-readout { font-size:8px; } }
     .hidden { display: none !important; }
   </style>
-</head>
-<body>
+<link rel="stylesheet" href="js/skyhawk.css"></head>
+<body class="home">
   <div id="view"></div>
-  <div id="crosshair"></div>
+  <div id="flightAlert" role="status"></div><div id="crosshair"></div>
 
   <div id="topbar">
     <div class="brand">C172 <span>Build &amp; Fly</span></div>
@@ -232,7 +232,7 @@
       <button class="tab" id="toFly">Pre-flight &amp; fly</button>
     </div>
     <div id="modeTitle"></div>
-    <button class="btn" id="menuBtn">Menu</button>
+    <button class="btn" id="togglePanels">Panels · P</button><button class="btn" id="menuBtn">Menu</button>
   </div>
 
   <div id="hintBar"><span id="hint">Click the view to look around.</span></div>
@@ -259,7 +259,7 @@
 
   <div id="left" class="panel">
     <div class="panel-head">
-      <h2>Checklist</h2>
+      <h2>Parts inventory</h2><div class="filter"><input type="search" id="findPart" placeholder="Search parts" aria-label="Find a part"><button id="nextPart" class="btn small">Next fit</button></div>
       <div class="bar"><div id="progressFill"></div></div>
       <div class="small" id="progress" style="margin-top:6px;"></div>
     </div>
@@ -269,7 +269,7 @@
   <div id="right" class="panel">
     <div class="card">
       <h3>Selected part</h3>
-      <div id="desc" class="small">Click a part name on the left for its details.</div>
+      <div id="desc" class="small">Select a part to inspect it or find it in the hangar.</div><button id="locate" class="btn small" disabled>Look at part</button>
     </div>
 
     <div class="card">
@@ -298,7 +298,7 @@
     <div id="flyPanel" class="card hidden">
       <h3>Pre-flight</h3>
       <div class="small" style="margin-bottom:8px;">CAMERA · Select a view above or press <kbd>C</kbd></div>
-      <div id="check" class="small"></div>
+      <label class="inline">Wind from west<select id="wind"><option value="0">Calm</option><option value="5">5 kt</option><option value="10">10 kt</option><option value="16">16 kt</option></select></label><div id="check" class="small"></div>
       <div class="btn-row" style="margin-top:8px;">
         <button class="btn small primary" id="startEngine">Start engine</button>
         <button class="btn small" id="stopEngine">Shut down</button>
@@ -325,16 +325,16 @@
   <div id="bottom" class="panel"><div id="log"></div></div>
 
   <div id="menu">
-    <div class="menu-card">
-      <div class="logo">C172 <span>Build &amp; Fly</span></div>
-      <div class="tag">Build a Cessna 172 from its parts, then fly it.</div>
-      <button class="btn primary" id="menuNew">New build</button>
+    <div class="serial">CESSNA 172 &nbsp; / &nbsp; SKYHAWK<br>35 PARTS &nbsp; · &nbsp; 5 AIRFIELDS</div><div class="menu-card">
+      <div class="station">SKYHAWK FIELD &nbsp; / &nbsp; SKH</div><div class="logo">C172<span>Build &amp; Fly</span></div>
+      <div class="tag">Assemble your Skyhawk in the hangar or take a complete aircraft straight to the runway.</div>
+      <button class="btn primary" id="quickFlight" disabled>Loading aircraft…</button><button class="btn" id="menuNew" disabled>Start a new build</button>
       <button class="btn" id="menuContinue">Continue saved build</button>
       <button class="btn" id="menuHelp">How to play</button>
-      <button class="btn" id="menuClose">Back to hangar</button>
+      <button class="btn" id="menuClose">Enter hangar</button>
       <div id="helpPanel" class="help hidden">
         <b>Walking:</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> (QWERTY) or <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> (AZERTY), mouse to look. Click the view to capture the mouse, <kbd>Esc</kbd> to release it.<br>
-        <b>Parts:</b> look at a part and press <kbd>E</kbd> to pick it up. Heavy parts go on a dolly and walk slower.<br>
+        <b>Inventory:</b> Choose Next fit to find a ready part. Install or remove from the list, or work by hand. P hides panels.<br><b>Parts:</b> look at a part and press <kbd>E</kbd> to pick it up. Heavy parts go on a dolly and walk slower.<br>
         <b>Installing:</b> walk to the aircraft, look at the yellow marker, and press <kbd>E</kbd>.<br>
         <b>Taking off:</b> look at an installed part and press <kbd>X</kbd>. Press <kbd>G</kbd> to put down what you carry.<br>
         <b>Order matters:</b> a part only fits once the parts it depends on are on.<br>
@@ -347,8 +347,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        "three": "./vendor/three.module.min.js",
+        "three/addons/controls/PointerLockControls.js":"./vendor/PointerLockControls.js"
       }
     }
   </script>

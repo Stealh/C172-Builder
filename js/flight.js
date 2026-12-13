@@ -57,6 +57,7 @@ export class Flight {
   }
 
   reset() {
+    this.flapRatio=0;
     this.tas = 0;          // ft/s true airspeed
     this.gamma = 0;        // rad, flight path angle (+ climbing)
     this.theta = 0;        // rad, pitch attitude (+ nose up)
@@ -71,7 +72,7 @@ export class Flight {
     this.pz = SPAWN.z;     // metres, south (negative z is north)
     this.throttle = 0;     // 0..1 (actual, after lag)
     this.trim = 0;         // -1..1, nose-down .. nose-up trim
-    this.fuel = 0;         // lb
+    this.fuel = this.totalFuelLb(); // lb
     this.engineRunning = false;
     this.oilOk = true;
     this.warnings = [];
@@ -86,11 +87,11 @@ export class Flight {
 
   // Start the engine after an engineStartCheck pass.
   startEngine() {
+    if(this.crashed || this.fuel<=0 || this.engineRunning)return {ok:false,message:this.crashed?'Reset after impact.':this.engineRunning?'Engine already running.':'Tanks empty.'};
     const check = this.asm.engineStartCheck();
     if (!check.ok) return { ok: false, message: check.problems.join(' ') };
     if (!this.asm.has('oil_system')) return { ok: false, message: 'No oil pressure.' };
     this.engineRunning = true;
-    this.fuel = this.totalFuelLb();
     return { ok: true, message: 'Engine running. Watch the oil pressure.' };
   }
 
@@ -112,8 +113,8 @@ export class Flight {
   // Stall speed in knots indicated, from weight and flap setting.
   stallSpeed(flapsDown) {
     const wb = this.asm.weightAndBalance();
-    const weight = Math.max(wb.weight, 1);
-    const flapDCL = flapsDown && this.asm.has('flaps') ? FLAP_DCL : 0;
+    const weight = Math.max(wb.weight - wb.fuelWeight + this.fuel, 1);
+    const flapDCL = FLAP_DCL*this.flapRatio;
     const clMax = CL0 + CL_ALPHA * ALPHA_STALL + flapDCL;
     const vFps = Math.sqrt(2 * weight / (RHO0 * WING_AREA * clMax));
     return vFps / KT;
@@ -155,6 +156,8 @@ export class Flight {
       }
     }
 
+    if(this.crashed)this.stopEngine();
+    if(Math.max(Math.abs(this.px),Math.abs(this.pz))>WORLD_HALF-650)this.warnings.push('Edge of scenery. Turn back toward the airfields.');
     // Warnings from aircraft state
     if (!wb.cgOk) this.warnings.push(`CG out of envelope at ${wb.cg.toFixed(1)} in.`);
     if (!wb.weightOk) this.warnings.push('Over max gross weight.');
@@ -166,7 +169,7 @@ export class Flight {
   step(h, controls, flapsDown, cmdThrottle) {
     const a = this.asm;
     const wb = a.weightAndBalance();
-    const weight = Math.max(wb.weight, 1);
+    const weight = Math.max(wb.weight - wb.fuelWeight + this.fuel, 1);
     const mass = weight / G;
     const hasWings = a.has('wing_left') && a.has('wing_right');
     const hasElevators = a.has('elevators');
@@ -174,7 +177,9 @@ export class Flight {
     const hasRudder = a.has('rudder');
     
     const hasGear = a.has('wheels') && a.has('gear_main');
-    const flapDCL = flapsDown && a.has('flaps') ? FLAP_DCL : 0;
+    const requested=flapsDown&&a.has('flaps')?1:0;
+    this.flapRatio+=clamp(requested-this.flapRatio,-h/4,h/4);
+    const flapDCL=FLAP_DCL*this.flapRatio;
 
     this.altitude = this.msl - this.groundFt;
 
@@ -208,7 +213,7 @@ export class Flight {
     const q = 0.5 * rho * tas * tas;
     const lift = q * WING_AREA * cl;
     const postStall = Math.max(0, alphaDeg - ALPHA_STALL) / 10;
-    const cd = CD0 + CD_FLAPS * (flapsDown && a.has('flaps') ? 1 : 0)
+    const cd = CD0 + CD_FLAPS*this.flapRatio
       + K_INDUCED * cl * cl * (1 - 0.5 * groundIGE) + 0.08 * postStall;
     const drag = q * WING_AREA * cd;
 
@@ -231,13 +236,14 @@ export class Flight {
       this.alpha = this.theta;
       const along = (thrust - drag - (tas > 0.5 ? Math.sign(tas) * friction : 0)) / mass;
       this.tas = Math.max(0, tas + along * h);
-      if (tas < 0.5 && thrust <= drag) this.tas = 0;
+      if (tas < 0.5 && thrust <= drag + friction) this.tas = 0;
 
       // Pitch with the nose wheel: elevator rotates the nose, released nose comes down
       let pitchRate = 0;
       if (hasElevators) pitchRate = (controls.pitch + this.trim * 0.6) * GROUND_ROT;
       else pitchRate = -GROUND_ROT * 0.5;
-      this.theta = clamp(this.theta + pitchRate * h, rad(-1), rad(12));
+      const authority=clamp((iasKt-20)/32,0,1);
+      this.theta = clamp(this.theta + (pitchRate*authority - this.theta*(1-authority)*3) * h, 0, rad(12));
       this.q = 0;
 
       // Bank on the ground is limited by the wing tip and gear
@@ -266,7 +272,7 @@ export class Flight {
     this.alpha = alphaRad;
     const along = (thrust * Math.cos(alphaRad) - drag) / mass - gravityAlong;
     this.tas = Math.max(0, tas + along * h);
-    const gammaRate = (lift + thrust * Math.sin(alphaRad) - weight * Math.cos(this.gamma)) / (mass * v);
+    const gammaRate = (lift * Math.cos(this.phi) + thrust * Math.sin(alphaRad) - weight * Math.cos(this.gamma)) / (mass * v);
     this.gamma = clamp(this.gamma + gammaRate * h, rad(-80), rad(80));
 
     // Pitch: the angle of attack needed to carry the weight (lift = weight) is the natural trim.
@@ -279,7 +285,7 @@ export class Flight {
     const controlAuth = hasElevators ? clamp(qScale, 0.2, 1.6) : 0.2;
     const alphaCmdDeg = alphaEqDeg
       + controlAuth * (controls.pitch * ELEV_DEG + this.trim * TRIM_DEG)
-      - (flapsDown && a.has('flaps') ? 1.0 : 0);
+      - this.flapRatio;
     const thetaTarget = this.gamma + rad(clamp(alphaCmdDeg, -14, ALPHA_STALL + 8));
     const pitchAccel = PITCH_W2 * (thetaTarget - this.theta) - 2 * PITCH_ZETA * Math.sqrt(PITCH_W2) * this.q;
     this.q += pitchAccel * h;
@@ -306,6 +312,10 @@ export class Flight {
     // Touchdown
     if (this.altitude <= 0) {
       const sink = -this.vs;
+      if(this.groundFt-this.msl>5||Math.abs(this.phi)>rad(16)){
+        this.crashed=true;
+        this.warnings.push('Terrain impact or excessive bank on landing.');
+      }
       this.msl = this.groundFt;
       this.altitude = 0;
       this.airborne = false;
@@ -313,7 +323,7 @@ export class Flight {
       this.q = 0;
       this.vs = 0;
       this.theta = clamp(this.theta, rad(-1), rad(12));
-      if (!hasGear) {
+      if(this.crashed){this.stopEngine()} else if (!hasGear) {
         this.crashed = true;
         this.warnings.push('Crash: no landing gear.');
       } else if (sink > 700) {
@@ -337,18 +347,22 @@ export class Flight {
     if (alphaDeg > ALPHA_STALL - 2) this.warnings.push('Stall warning.');
   }
 
-  // Move the aircraft along its track over the ground (no wind).
+  // Move the aircraft along its track over the ground with a height-dependent westerly wind.
   moveAlong(h) {
-    const v = this.tas * FT_M;
+    const v = this.tas * Math.cos(this.gamma) * FT_M;
+    const wind=this.airborne?(this.windKt||0)*.514444*clamp(this.altitude/60,0,1):0;
+    const gust=1+.09*Math.sin(this.elapsed*.77)+.035*Math.sin(this.elapsed*2.1);
+    const drift=wind*gust;
     const r = rad(this.heading);
-    this.px = clamp(this.px + Math.sin(r) * v * h, -WORLD_HALF, WORLD_HALF);
-    this.pz = clamp(this.pz - Math.cos(r) * v * h, -WORLD_HALF, WORLD_HALF);
+    this.px = clamp(this.px + (Math.sin(r)*v+drift)*h, -WORLD_HALF, WORLD_HALF);
+    this.pz = clamp(this.pz - (Math.cos(r)*v)*h, -WORLD_HALF, WORLD_HALF);
   }
 
   snapshot() {
     const rho = RHO0 * this.densityRatio(this.msl);
     const ias = this.tas / KT * Math.sqrt(rho / RHO0);
     return {
+      flapRatio:this.flapRatio,
       speed: ias,
       tas: this.tas / KT,
       altitude: this.altitude,
@@ -361,7 +375,7 @@ export class Flight {
       roll: deg(this.phi),
       alpha: deg(this.alpha),
       throttle: this.throttle,
-      rpm: this.engineRunning ? 600 + 2000 * this.throttle : 600 * (this.throttle > 0 ? 1 : 0),
+      rpm: this.engineRunning ? 600 + 2000 * this.throttle : 0,
       trim: this.trim,
       fuel: this.fuel,
       engineRunning: this.engineRunning,

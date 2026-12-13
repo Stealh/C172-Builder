@@ -1,3 +1,4 @@
+import { readSkyhawk,detailedPart } from './airframe.js';
 // models.js
 // Detailed 3D models for each C172 part. Each builder returns a THREE.Group whose origin
 // is the part's mounting point (`pos` in parts.js), so a model placed at its socket lines up.
@@ -88,44 +89,8 @@ const group = (...children) => {
 // Textures come from the X-Plane colour maps in assets/xplane/tex/.
 const XP = new Map();
 const TEX = {};
-const XP_PARTS = ['fuselage', 'fuselage_centre', 'fin', 'wing_left', 'wing_right',
-  'stabilizer', 'gear_nose', 'gear_main', 'engine', 'propeller'];
-const XP_TEXTURES = ['fuselage', 'wings', 'cockpit', 'engine'];
-
-// Read an X-Plane OBJ8 interior directly. The cabin OBJ files share the airframe's
-// original coordinate frame, so apply the same offsets used by the airframe converter.
-function parseOBJ8(text, dz = -2.90, dy = -0.96) {
-  const vertices = [];
-  const uvs = [];
-  const indices = [];
-  const ranges = [];
-  for (const line of text.split(/\\r?\\n/)) {
-    const p = line.trim().split(/\\s+/);
-    if (p[0] === 'VT') {
-      vertices.push(Number(p[1]), Number(p[2]) + dy, Number(p[3]) + dz);
-      uvs.push(Number(p[7]) || 0, Number(p[8]) || 0);
-    } else if (p[0] === 'IDX') {
-      indices.push(Number(p[1]));
-    } else if (p[0] === 'IDX10') {
-      for (let i = 1; i < p.length && i <= 10; i++) indices.push(Number(p[i]));
-    } else if (p[0] === 'TRIS') {
-      ranges.push([Number(p[1]), Number(p[2])]);
-    }
-  }
-
-  const triangleIndices = [];
-  for (const [start, count] of ranges) {
-    for (let i = start; i < start + count; i++) triangleIndices.push(indices[i]);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(triangleIndices);
-  const flat = geometry.toNonIndexed();
-  geometry.dispose();
-  flat.computeVertexNormals();
-  return flat;
-}
+const XP_PARTS=['engine'];
+const XP_TEXTURES=['fuselage','wings','cockpit','engine'];
 
 function parseIndexed(buf) {
   const view = new DataView(buf);
@@ -143,17 +108,18 @@ function parseIndexed(buf) {
   g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   g.setIndex(new THREE.BufferAttribute(indices, 1));
-  // Expanded per triangle so the shading stays flat, as in the original model.
-  return g.toNonIndexed();
+  // Preserve UV seams and average only normals at shared vertices.
+  g.computeVertexNormals(); return g;
 }
 
 export async function loadAirframe(base = 'assets/xplane/') {
+  await readSkyhawk(base);
   const loader = new THREE.TextureLoader();
   await Promise.all(XP_TEXTURES.map(async name => {
     try {
       const tex = await loader.loadAsync(base + 'tex/' + name + '.jpg');
       tex.colorSpace = THREE.SRGBColorSpace;
-      TEX[name] = tex;
+      tex.anisotropy=8; TEX[name] = tex;
     } catch (_) { /* missing texture: the airframe falls back to plain paint */ }
   }));
   await Promise.all(XP_PARTS.map(async name => {
@@ -163,115 +129,23 @@ export async function loadAirframe(base = 'assets/xplane/') {
     } catch (_) { /* missing asset: the part falls back to a small block */ }
   }));
 
-  // The uploaded OBJ8 cabin sections are kept as source files and parsed at load time.
-  await Promise.all([
-    ['interior_1', '../interior_1.obj'],
-    ['interior_2', '../interior_2.obj'],
-  ].map(async ([name, path]) => {
-    try {
-      const res = await fetch(new URL(path, import.meta.url));
-      if (res.ok) XP.set(name, parseOBJ8(await res.text()));
-    } catch (_) { /* optional cabin section: retain the exterior if unavailable */ }
-  }));
-
-  // The OBJ files reference these optional colour maps. Plain cabin materials are used if absent.
-  await Promise.all([
-    ['interior1', '../interior.png'],
-    ['interior2', '../interior_2.png'],
-  ].map(async ([name, path]) => {
-    try {
-      const tex = await loader.loadAsync(new URL(path, import.meta.url).href);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      TEX[name] = tex;
-    } catch (_) { /* optional texture not uploaded */ }
-  }));
 }
 
-// Airframe materials: the X-Plane colour map (the _NRM maps are packed normal and metalness data, not plain
-// normal maps, so they are not used), or plain paint if the texture is missing.
-const airframeMat = () => new THREE.MeshStandardMaterial({
-  color: TEX.fuselage ? 0xffffff : PAINT, map: TEX.fuselage ?? null,
-  roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide,
-});
-const wingMat = () => new THREE.MeshStandardMaterial({
-  color: TEX.wings ? 0xffffff : PAINT, map: TEX.wings ?? null,
-  roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide,
-});
-
-// Cabin and seats use the X-Plane cockpit colour map; the engine uses its own colour map.
-const textureMat = (name, fallbackColour) => new THREE.MeshStandardMaterial({
-  color: TEX[name] ? 0xffffff : fallbackColour, map: TEX[name] ?? null, roughness: 0.6, metalness: 0.15,
-  side: THREE.DoubleSide,
-});
-const cockpitMat = () => new THREE.MeshStandardMaterial({
-  color: TEX.cockpit ? 0xffffff : 0x3a3d42,
-  map: TEX.cockpit ?? null,
-  emissive: TEX.cockpitLit ? 0xffffff : 0x000000,
-  emissiveMap: TEX.cockpitLit ?? null,
-  emissiveIntensity: TEX.cockpitLit ? 0.35 : 0,
-  roughness: 0.68,
-  metalness: 0.08,
-  side: THREE.DoubleSide,
-});
-
-// One X-Plane part as a mesh with flat normals. Falls back to a small block if the asset is missing.
-function xp(name, material) {
-  const g = XP.get(name);
-  if (!g) return group(box(0.3, 0.3, 0.3, material));
-  g.computeVertexNormals();
-  return group(mesh(g, material));
+const textureMat=(name,color)=>std(TEX[name]?0xffffff:color,.61,.08,{map:TEX[name],side:THREE.DoubleSide});
+function xp(name,mat){
+ const g=XP.get(name);
+ return group(g?mesh(g,mat):box(.6,.5,.75,mat));
 }
-
-// Fallback for anything without a detailed builder: a plain block.
-function fallback(part) {
-  return group(mesh(new THREE.BoxGeometry(...part.size), std(part.color)));
-}
-
 const BUILDERS = {
-  fuselage: () => group(
-    ...xp('fuselage', airframeMat()).children,
-    ...xp('fuselage_centre', wingMat()).children,
-    ...xp('interior_1', textureMat('interior1', 0x77736d)).children,
-    ...xp('interior_2', textureMat('interior2', 0x55585b)).children,
-  ),
-
-  wing_left: () => xp('wing_left', wingMat()),
-  wing_right: () => xp('wing_right', wingMat()),
-
-  stabilizer: () => xp('stabilizer', wingMat()),
-
-  fin: () => xp('fin', airframeMat()),
-
-
-  rudder: () => group(
-    plateZY([[-0.23, -0.5], [0.23, -0.5], [0.23, 0.5], [-0.23, 0.5]], 0.05, std(PAINT, 0.5, 0.1)),
-    box(0.06, 0.9, 0.04, std(BLUE), 0, 0, -0.2),
-  ),
-
-  elevators: () => group(
-    plateXZ(-1.6, -0.1, 0.0, 0.43, 0.04, std(PAINT, 0.5, 0.1), 0),
-    plateXZ(0.1, 1.6, 0.0, 0.43, 0.04, std(PAINT, 0.5, 0.1), 0),
-  ),
-
-  ailerons: () => group(
-    plateXZ(-5.3, -3.6, -0.6, -0.2, 0.04, std(PAINT, 0.5, 0.1), 0),
-    plateXZ(3.6, 5.3, -0.6, -0.2, 0.04, std(PAINT, 0.5, 0.1), 0),
-  ),
-
-  flaps: () => group(
-    plateXZ(-2.5, -0.9, -0.3, 0.1, 0.04, std(0xdcdcd6, 0.5, 0.1), 0),
-    plateXZ(0.9, 2.5, -0.3, 0.1, 0.04, std(0xdcdcd6, 0.5, 0.1), 0),
-  ),
-
-  engine_mount: () => group(
-    box(1.2, 0.06, 0.08, std(STEEL, 0.5, 0.7), 0, 0.6, 0),
-    box(1.2, 0.06, 0.08, std(STEEL, 0.5, 0.7), 0, -0.6, 0),
-    box(0.08, 1.2, 0.08, std(STEEL, 0.5, 0.7), 0.6, 0, 0),
-    box(0.08, 1.2, 0.08, std(STEEL, 0.5, 0.7), -0.6, 0, 0),
-    rod([-0.6, -0.6, 0], [0.6, 0.6, 0], 0.025, std(STEEL, 0.5, 0.7)),
-    rod([0.6, -0.6, 0], [-0.6, 0.6, 0], 0.025, std(STEEL, 0.5, 0.7)),
-  ),
-
+  engine_mount: () => {
+    const frame=group(),steel=std(0x596066,.43,.6);
+    for(const dir of [-1,1]){
+      const a=[dir*.31,.22,.05],b=[dir*.29,-.23,.05],c=[dir*.23,-.05,-.36];
+      frame.add(rod(a,b,.016,steel),rod(a,c,.017,steel),rod(b,c,.017,steel),
+        rod(c,[-dir*.29,-.23,.05],.012,steel),cyl(.046,.046,.06,std(DARK),...c,'z'));
+    }
+    return frame;
+  },
   engine: () => xp('engine', textureMat('engine', 0x6f747c)),
 
   oil_system: () => group(
@@ -325,22 +199,6 @@ const BUILDERS = {
     return group(cone);
   },
 
-  gear_nose: () => xp('gear_nose', std(0xb9bec5, 0.4, 0.5, { side: THREE.DoubleSide })),
-
-  gear_main: () => xp('gear_main', std(0xb9bec5, 0.4, 0.5, { side: THREE.DoubleSide })),
-
-  wheels: () => {
-    const wheelAt = (x, z) => {
-      const tireGeo = new THREE.TorusGeometry(0.25, 0.1, 12, 28);
-      tireGeo.rotateY(Math.PI / 2);
-      const tire = mesh(tireGeo, std(0x151515, 0.9, 0.05), x, 0, z);
-      const hub = cyl(0.13, 0.13, 0.2, std(0xd9d9d9, 0.4, 0.6), x, 0, z, 'x', 20);
-      const brake = cyl(0.11, 0.11, 0.04, std(0x333333), x + (x < 0 ? -0.1 : 0.1), 0, z, 'x', 20);
-      return group(tire, hub, brake);
-    };
-    return group(wheelAt(-1.4, 0), wheelAt(1.4, 0), wheelAt(0, -1.28));
-  },
-
   fuel_tank_left: () => fuelTank(-1),
   fuel_tank_right: () => fuelTank(1),
 
@@ -349,17 +207,7 @@ const BUILDERS = {
     cyl(0.05, 0.05, 0.08, std(RED), 0, 0.08, 0, 'y'),
   ),
 
-  fuel_lines: () => group(cyl(0.025, 0.025, 3.5, std(BLACK), 0, 0, 0, 'z')),
-
-  // Wing struts: one from each side of the fuselage to the underside of the wing. Local to the part
-  // socket at [0, 0, -1.7], so aircraft z is shifted by +1.7.
-  wing_struts: () => {
-    const root = group();
-    for (const s of [-1, 1]) {
-      root.add(rod([s * 0.62, -1.0, -1.9 + 1.7], [s * 2.5, -0.36, -1.7 + 1.7], 0.022, std(0xb8bec4, 0.35, 0.75)));
-    }
-    return root;
-  },
+  fuel_lines: () => group(...[-1,1].flatMap(d=>[rod([d*2.25,.17,-.25],[d*.44,.17,-.25],.014,std(STEEL)),rod([d*.44,.17,-.25],[0,-.62,.15],.012,std(DARK))]),rod([0,-.62,.15],[0,-.82,-1.7],.014,std(DARK))),
 
   battery: () => group(
     box(0.42, 0.3, 0.5, std(0x2a2a2a, 0.7)),
@@ -388,7 +236,7 @@ const BUILDERS = {
     panelGeo.translate(0, 0, -0.065);
     const panel = group(new THREE.Mesh(panelGeo, std(0x34383d, 0.72, 0.32)));
     panel.name = 'cockpitPanel';
-    panel.scale.setScalar(0.24);
+    // The full-size panel shares the aircraft frame.
     buildDials(panel);
     return panel;
   },
@@ -443,15 +291,14 @@ const BUILDERS = {
     };
     makeControl('throttleLever', -0.05, 0x202326);
     makeControl('mixtureLever', 0.05, 0xc43b31);
+    const flap=group(rod([0,0,0],[0,.09,0],.006,std(STEEL)),box(.054,.025,.04,std(PAINT),0,.09,0));
+    flap.position.set(.13,.04,0);flap.name='flapLever';root.add(flap);
     return root;
   },
   rudder_pedals: () => {
     const root = group(); root.add(rod([-0.25, 0.02, 0.05], [0.25, 0.02, 0.05], 0.018, std(0x777d83, 0.4, 0.7)));
     for (const x of [-0.2, 0.2]) { const pedal = group(box(0.16, 0.045, 0.07, std(0x555b61), x, 0.04, 0)); pedal.name = x < 0 ? 'leftPedal' : 'rightPedal'; root.add(pedal); } return root;
   },
-  seat_pilot: () => group(box(0.46, 0.12, 0.46, std(LEATHER), 0, -0.18, 0), box(0.46, 0.48, 0.12, std(LEATHER), 0, 0.08, 0.16), box(0.5, 0.08, 0.5, std(STEEL), 0, -0.28, 0)),
-  seat_copilot: () => group(box(0.46, 0.12, 0.46, std(LEATHER), 0, -0.18, 0), box(0.46, 0.48, 0.12, std(LEATHER), 0, 0.08, 0.16), box(0.5, 0.08, 0.5, std(STEEL), 0, -0.28, 0)),
-
   static_port: () => group(cyl(0.04, 0.04, 0.02, std(METAL, 0.3, 0.8), 0, 0, 0, 'x', 12)),
 
   antenna: () => group(cyl(0.012, 0.012, 0.5, std(BLACK), 0, 0, 0, 'y', 8)),
@@ -488,30 +335,21 @@ function fuelTank(side) {
   for (let i = 0; i < p.count; i++) {
     const lx = p.getX(i);
     p.setX(i, side * lx);
-    p.setY(i, p.getY(i) + (0.075 + 0.27 * lx));
+    p.setY(i, p.getY(i) + (.058 + .046 * lx));
   }
   geo.computeVertexNormals();
   return group(
     mesh(geo, std(0xdfe3e7, 0.5, 0.2)),
-    cyl(0.04, 0.04, 0.16, std(0x2a2d31, 0.6, 0.1), side * 0.5, 0.28, 0, 'y', 12),
+    cyl(0.04, 0.04, 0.055, std(0x2a2d31, 0.6, 0.1), side * 0.5, 0.133, 0, 'y', 12),
   );
 }
 
 // Build the model for one part. Every mesh is tagged with its part id so the player can pick it up.
-// Parts whose interior or cowl geometry now comes from the X-Plane cockpit and engine models.
-// They stay in the checklist and the game logic, but have no mesh of their own.
-const NO_MODEL = new Set([
-  // engine bay, fuel and electrical parts: covered by the X-Plane engine and cockpit models
-  'engine_mount', 'oil_system', 'carburetor', 'magnetos', 'alternator', 'starter', 'fuel_lines', 'battery',
-  // the X-Plane gear replaces the procedural wheels
-  'wheels',
-  // Cabin interior is part of the fuselage mesh; modular cockpit furniture is built separately.
-  'fuselage_cabin',
-]);
-
 export function buildPartModel(part) {
   const builder = BUILDERS[part.id];
-  const g = NO_MODEL.has(part.id) ? new THREE.Group() : builder ? builder() : fallback(part);
+  const g = detailedPart(part,TEX) ?? (builder ? builder() : group(box(...part.size,std(part.color))));
+  const fit={engine:.75,oil_system:.65,alternator:.73,magnetos:.72,starter:.78,carburetor:.72}[part.id];
+  if(fit)for(const child of g.children){child.scale.multiplyScalar(fit);child.position.multiplyScalar(fit)}
   g.userData.partId = part.id;
   g.traverse(o => { if (o.isMesh) o.userData.partId = part.id; });
   return g;

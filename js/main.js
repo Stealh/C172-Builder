@@ -1,3 +1,4 @@
+import {actuate} from './airframe.js';
 // main.js
 // Scene setup, first-person hangar controls, picking up and installing parts,
 // and the flight mode. Game rules live in parts.js, assembly.js and flight.js.
@@ -21,12 +22,16 @@ const aircraft = C172;
 const asm = new Assembly(aircraft);
 const flight = new Flight(asm);
 const engineAudio = new EngineAudio();
-let invertedPitch = localStorage.getItem('c172-inverted-pitch') === 'true';
+const saves=(()=>{
+  try{const store=window.localStorage;store.getItem('c172-build-v2');return store}
+  catch{const temp=new Map();return {getItem:k=>temp.get(k),setItem:(k,v)=>temp.set(k,v)}}
+})();
+let invertedPitch = saves.getItem('c172-inverted-pitch') === 'true';
 const partById = new Map(aircraft.parts.map(p => [p.id, p]));
 
 const AIRCRAFT_Y = 2.15;   // wheel contact height above the hangar floor
 const EYE_HEIGHT = 1.7;
-const PICK_RANGE = 2.8;    // metres
+const PICK_RANGE = 3.8;    // metres
 const WALK_SPEED = 2.6;    // metres per second
 const PLAYER_RADIUS = 0.4;
 const SAVE_KEY = 'c172-build-v2';
@@ -38,6 +43,7 @@ function log(msg, cls = '') {
   d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
   if (cls) d.className = cls;
   logEl.prepend(d);
+  while(logEl.children.length>60)logEl.lastChild.remove();
 }
 
 // ---------- Renderer, scene, camera ----------
@@ -51,7 +57,7 @@ $('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1d2025);
 scene.fog = new THREE.Fog(0x1d2025, 40, 90);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x555560, 0.6));
+scene.add(new THREE.HemisphereLight(0xf3f8ff, 0xa99984, 1.48));
 
 const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.05, 300);
 camera.position.set(0, EYE_HEIGHT, 9);
@@ -68,20 +74,24 @@ const world = buildWorld();
 world.root.visible = false;
 scene.add(world.root);
 const HANGAR_BG = 0x1d2025;
-const SKY = 0x9cc8ee;
+const SKY = 0xd8e7ed;
 // The hangar is close and dark; the flying world is open, so it gets a sky, longer fog and a longer view.
 function setEnvironment(flying) {
   const bg = flying ? SKY : HANGAR_BG;
   scene.background = new THREE.Color(bg);
-  scene.fog = flying ? new THREE.Fog(SKY, 1200, 9000) : new THREE.Fog(HANGAR_BG, 40, 90);
-  camera.near = flying ? 0.3 : 0.05;
+  scene.fog = flying ? new THREE.Fog(SKY, 700, 7300) : new THREE.Fog(HANGAR_BG, 40, 90);
+  camera.near = flying ? 0.085 : 0.05;
   camera.far = flying ? 12000 : 300;
   camera.updateProjectionMatrix();
   world.root.visible = flying;
 }
-const sun = new THREE.DirectionalLight(0xfff0d8, 0.8);
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.05);
 sun.position.set(20, 40, 20);
-scene.add(sun);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1536,1536);
+Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14,near:.5,far:90});
+sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.018;
+scene.add(sun,sun.target);
 
 const aircraftGroup = new THREE.Group();
 aircraftGroup.position.set(0, AIRCRAFT_Y, 0);
@@ -97,6 +107,9 @@ socketMarker.visible = false;
 aircraftGroup.add(socketMarker);
 
 // ---------- Part models, hangar spots and where each part is ----------
+const focusBox=new THREE.Box3Helper(new THREE.Box3(),0x75edcf);
+focusBox.material.depthTest=false;focusBox.material.transparent=true;focusBox.material.opacity=.86;
+focusBox.renderOrder=990;focusBox.visible=false;scene.add(focusBox);
 const models = new Map();   // partId -> Group
 const spotOf = new Map();   // partId -> hangar spot {x, y, z, label}
 const labelOf = new Map();  // partId -> where it sits right now, for the parts list
@@ -113,9 +126,10 @@ for (const part of aircraft.parts) {
   const big = Math.max(size.x, size.y, size.z) > 2.2;
   heavyOf.set(part.id, part.weight >= 80 || big);
   // Racks have 0.8 x 0.7 m bins under 0.7 m of height. Anything bigger goes on the floor so it isn't left hanging.
-  const fitsRack = size.x <= 0.8 && size.y <= 0.7 && size.z <= 0.7;
-  const useFloor = part.weight >= 80 || big || !fitsRack;
-  const spot = (useFloor && floorPool.length ? floorPool : rackPool).shift();
+  const fitsRack = size.x <= 0.8 && size.y <= 0.52 && size.z <= 0.7;
+  const useFloor = ['engine_mount','cockpit_panel'].includes(part.id) || part.weight >= 80 || big || !fitsRack;
+  const spot = (useFloor && floorPool.length ? floorPool : rackPool).shift() ?? floorPool.shift();
+  if(!spot)throw Error('Storage capacity exceeded: '+part.id);
   spotOf.set(part.id, spot);
 }
 
@@ -198,11 +212,14 @@ function holdPart(id) {
   }
   m.removeFromParent();
   m.scale.setScalar(1);
-  const size = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+  m.position.set(0,0,0);
+  m.rotation.set(0,0,0);m.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(m);
+  const size=bounds.getSize(new THREE.Vector3());
   const maxDim = Math.max(size.x, size.y, size.z, 0.01);
   m.scale.setScalar(Math.min(1, 0.55 / maxDim)); // big parts are carried smaller to fit the view
   m.rotation.set(0.1, -0.4, 0.05);
-  m.position.set(0.3, -0.3, -0.7);
+  m.position.set(.32,-.28,-.75).sub(bounds.getCenter(new THREE.Vector3()).multiplyScalar(m.scale.x).applyEuler(m.rotation));
   camera.add(m);
   held = id;
   labelOf.set(id, 'in your hands');
@@ -214,10 +231,12 @@ function dropHeld() {
   const id = held;
   const m = models.get(id);
   const f = new THREE.Vector3();
-  camera.getWorldDirection(f);
-  f.y = 0;
-  f.normalize();
-  const p = camera.position.clone().addScaledVector(f, 1.0);
+  camera.getWorldDirection(f); f.y=0; f.normalize();
+  const p = camera.position.clone().addScaledVector(f,1.3);
+  const size=new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
+  if(blocked(p.x,p.z)||Math.abs(p.x)+size.x/2>hangar.halfX-.5||Math.abs(p.z)+size.z/2>hangar.halfZ-.5){
+    held=null;parkDolly();placeInHangar(id);refreshAll();return log('No clear space. Returned to storage.');
+  }
   m.removeFromParent();
   m.scale.setScalar(1);
   m.rotation.set(0, 0, 0);
@@ -226,6 +245,7 @@ function dropHeld() {
   labelOf.set(id, 'dropped on the floor');
   held = null;
   parkDolly();
+  refreshAll();
   log(`Put down ${partById.get(id).name}.`);
 }
 
@@ -247,8 +267,10 @@ const centre = new THREE.Vector2(0, 0);
 function aimedPart() {
   ray.setFromCamera(centre, camera);
   ray.far = PICK_RANGE;
+  if(held)return null;
   const hits = ray.intersectObjects([...models.values()], true);
   for (const h of hits) {
+    if(h.object.material?.transparent && h.object.material.opacity<.2)continue;
     const id = h.object.userData.partId;
     if (id && id !== held) return { id, distance: h.distance };
   }
@@ -262,6 +284,7 @@ function interactE() {
   if (!a) return log('Nothing in reach. Walk up to a part and look at it.');
   if (asm.has(a.id)) return log(`${partById.get(a.id).name} is already installed. Press X to take it off.`, 'bad');
   if (!holdPart(a.id)) return;
+  selectPart(partById.get(a.id));
   log(`Picked up ${partById.get(a.id).name}.`);
   refreshAll();
 }
@@ -278,7 +301,7 @@ function tryInstallHeld() {
   const dist = camera.position.distanceTo(socket);
   const looking = camera.getWorldDirection(new THREE.Vector3());
   const toSocket = socket.clone().sub(camera.position).normalize();
-  if (dist > 3.2 || looking.dot(toSocket) < 0.75) {
+  if (dist > 3.8 || (dist>.75 && looking.dot(toSocket)<.60)) {
     return log(`Take ${part.name} to the aircraft and look at where it mounts.`, 'bad');
   }
   const r = asm.install(id);
@@ -302,7 +325,7 @@ function removeAimed() {
   }
   const r = asm.remove(a.id);
   log(r.message, r.ok ? '' : 'bad');
-  if (r.ok) holdPart(a.id);
+  if (r.ok){holdPart(a.id);selectPart(partById.get(a.id))}
   refreshAll();
   saveAutomatic();
 }
@@ -311,10 +334,14 @@ function removeAimed() {
 function updateHint() {
   let text;
   if (held) {
-    text = `Holding ${partById.get(held).name}. E at the aircraft to install · G put down · X on installed parts to take off`;
+    const remaining=asm.missingFor(held);
+    const dist=camera.position.distanceTo(socketWorld(held));
+    text=remaining.length?'Needs '+remaining.join(', ')+'  /  G to put down':
+      partById.get(held).name+'  /  '+dist.toFixed(1)+' m to mount  /  E fit · G drop';
+    socketMarker.material.color.setHex(remaining.length?0xff8068:dist<=3.8?0x49f8bd:0xffd34d);
   } else {
     const a = aimedPart();
-    if (!a) text = 'Look at a part to pick it up. Walk with WASD, look with the mouse.';
+    if (!a) text = 'Click to look around  ·  WASD move  ·  E pick up  ·  Esc release';
     else if (asm.has(a.id)) text = `${partById.get(a.id).name} (installed). Press X to take it off.`;
     else text = `${partById.get(a.id).name}. Press E to pick it up.`;
   }
@@ -349,7 +376,7 @@ function moveWalk(dt) {
   const move = new THREE.Vector3()
     .addScaledVector(fwd, -fz)
     .addScaledVector(right, fx)
-    .multiplyScalar(WALK_SPEED * (heldDolly ? 0.45 : 1) * dt);
+    .normalize().multiplyScalar(WALK_SPEED * (heldDolly ? 0.45 : 1) * dt);
 
   const nx = camera.position.x + move.x;
   const nz = camera.position.z + move.z;
@@ -358,6 +385,7 @@ function moveWalk(dt) {
 }
 
 // ---------- Modes ----------
+let quickRestore=null;
 let mode = 'walk';
 let cameraMode = 'chase';
 let orbitYaw = Math.PI / 4;
@@ -382,7 +410,18 @@ document.addEventListener('pointerlockchange', () => {
 });
 
 function setMode(m) {
+  document.body.classList.remove('clean');
   mode = m;
+  keys.clear();leverGrab=null;
+  document.body.classList.toggle('flying',m==='fly');
+  if(m==='walk'){
+    engineAudio.stop();engineAudio.setStall(false);
+    if(quickRestore){asm.fromJSON(quickRestore);quickRestore=null;applyBuildToScene();refreshAll()}
+    actuate(models,{pitch:0,roll:0,yaw:0},{airborne:true},false,30);
+  }
+  if(m==='fly'){resetSortie();camera.position.set(0,4.6,641)}
+  sun.position.set(20,40,20);sun.target.position.set(0,0,0);
+  sun.castShadow=m==='fly';
   if (m === 'walk') {
     if (lock.isLocked) lock.unlock();
     hangar.root.visible = true;
@@ -393,14 +432,13 @@ function setMode(m) {
     camera.lookAt(0, 1.2, 0);
     flight.reset();
     seenWarnings = new Set();
-    $('modeTitle').textContent = 'Hangar walkthrough';
+    $('modeTitle').textContent = 'Skyhawk Field   /   Workshop';
     $('toWalk').classList.add('active');
     $('toFly').classList.remove('active');
     $('flyPanel').classList.add('hidden');
     $('hintBar').style.display = 'block';
     $('cameraBar').classList.add('hidden');
     $('lookHint').classList.add('hidden');
-    $('flightInstruments').classList.add('hidden');
     $('flightInstruments').classList.add('hidden');
     $('crosshair').style.display = 'block';
   } else {
@@ -413,7 +451,6 @@ function setMode(m) {
     setCameraMode('chase');
     $('cameraBar').classList.remove('hidden');
     $('lookHint').classList.remove('hidden');
-    $('flightInstruments').classList.remove('hidden');
     $('flightInstruments').classList.remove('hidden');
     seenWarnings = new Set();
     $('modeTitle').textContent = 'Pre-flight and flight';
@@ -429,7 +466,14 @@ function setMode(m) {
 
 $('toWalk').onclick = () => setMode('walk');
 $('toFly').onclick = () => {
-  if (!asm.installed.size) return log('Install some parts first.', 'bad');
+  if(mode==='fly')return;
+  const errors=asm.flightCheck().problems;
+  if(!asm.fuelFraction) errors.push('Fill the tanks before departure.');
+  if(errors.length){
+    const first=aircraft.parts.find(p=>!asm.has(p.id)&&!asm.missingFor(p.id).length);
+    if(first)selectPart(first);
+    return log(errors.join(' '),'bad');
+  }
   setMode('fly');
 };
 
@@ -444,7 +488,7 @@ renderer.domElement.addEventListener('click', () => {
   if (cameraMode !== 'cockpit') return;
 
   // Click the installed console levers while looking at them in cockpit view.
-  ray.setFromCamera(centre, camera);
+  ray.far=3;ray.setFromCamera(centre, camera);
   const consoleModel = models.get('throttle_console');
   if (!consoleModel) return;
   const hits = ray.intersectObject(consoleModel, true);
@@ -465,7 +509,7 @@ renderer.domElement.addEventListener('click', () => {
 let leverGrab = null; // 'throttle' | 'mixture' | null
 renderer.domElement.addEventListener('mousedown', () => {
   if (mode !== 'fly' || document.pointerLockElement !== renderer.domElement || cameraMode !== 'cockpit') return;
-  ray.setFromCamera(centre, camera);
+  ray.far=3;ray.setFromCamera(centre, camera);
   const consoleModel = models.get('throttle_console');
   if (!consoleModel) return;
   const hits = ray.intersectObject(consoleModel, true);
@@ -502,8 +546,37 @@ document.addEventListener('mousemove', e => {
 
 // ---------- Parts list and weight & balance panels ----------
 let selectedPartId = null;
+function changePart(part){
+  if(mode!=='walk')return;
+  if(held && held!==part.id)return log('Put down the held part with G first.','bad');
+  const remove=asm.has(part.id);
+  const r=remove?asm.remove(part.id):asm.install(part.id);
+  selectPart(part);
+  log(r.message,r.ok?'good':'bad');
+  if(!r.ok)return;
+  if(held){held=null;parkDolly();socketMarker.visible=false}
+  if(remove)placeInHangar(part.id);else attachToAircraft(part.id);
+  syncInputsFromAsm();refreshAll();saveAutomatic();
+}
+$('findPart').oninput=()=>renderBin();
+$('nextPart').onclick=()=>{
+  const p=aircraft.parts.find(p=>!asm.has(p.id)&&!asm.missingFor(p.id).length);
+  if(p){$('findPart').value='';selectPart(p);renderBin();document.querySelector('.row.selected')?.scrollIntoView({block:'nearest'})}
+};
+
 function selectPart(part) {
   selectedPartId = part.id;
+  const target=models.get(part.id);
+  focusBox.box.setFromObject(target).expandByScalar(.032);
+  $('locate').disabled=!!held;
+  $('locate').onclick=()=>{
+    if(held||mode!=='walk')return;
+    focusBox.box.setFromObject(target).expandByScalar(.032);
+    const center=focusBox.box.getCenter(new THREE.Vector3());
+    camera.lookAt(center);camera.updateMatrixWorld(true);
+    log(part.name+' · '+labelOf.get(part.id)+' · '+camera.position.distanceTo(center).toFixed(1)+' m');
+  };
+  document.querySelectorAll('.row').forEach(r=>r.classList.toggle('selected',r.dataset.id===part.id));
   $('desc').innerHTML = `<b>${part.name}</b><br>${part.desc}<br>Weight ${part.weight} lb · Arm ${part.arm} in` +
     (part.requires.length ? `<br>Needs first: ${part.requires.map(r => partById.get(r).name).join(', ')}` : '');
 }
@@ -511,12 +584,16 @@ function selectPart(part) {
 function renderBin() {
   const list = $('partsList');
   list.innerHTML = '';
-  const cats = [...new Set(aircraft.parts.map(p => p.cat))];
+  const query=$('findPart').value.trim().toLowerCase();
+  const filtered=aircraft.parts.filter(p=>(p.name+' '+p.cat).toLowerCase().includes(query));
+  const cats=[...new Set(filtered.map(p=>p.cat))];
+  if(!cats.length)list.textContent='No matching parts.';
+  $('nextPart').disabled=asm.installed.size===aircraft.parts.length;
   for (const cat of cats) {
     const h = document.createElement('h3');
     h.textContent = cat;
     list.appendChild(h);
-    for (const part of aircraft.parts.filter(p => p.cat === cat)) {
+    for (const part of filtered.filter(p => p.cat === cat)) {
       const row = document.createElement('div');
       const installed = asm.has(part.id);
       row.className = 'row ' + (installed ? 'done' : '');
@@ -528,6 +605,16 @@ function renderBin() {
       const where = document.createElement('span');
       where.className = 'where';
       where.textContent = labelOf.get(part.id) ?? '';
+      row.dataset.id=part.id;
+      row.classList.toggle('selected',selectedPartId===part.id);
+      const needs=installed?asm.dependentsOf(part.id):asm.missingFor(part.id);
+      const action=document.createElement('button');
+      action.className='fit'+(needs.length?' wait':'');
+      action.textContent=needs.length?(installed?'In use':'Locked'):installed?'Remove':'Install';
+      action.title=needs.length?(installed?'Remove first: ':'Needs: ')+needs.join(', '):action.textContent+' '+part.name;
+      action.setAttribute('aria-label',action.title);
+      action.onclick=()=>changePart(part);
+      row.appendChild(action);
       row.appendChild(name);
       row.appendChild(where);
       list.appendChild(row);
@@ -558,6 +645,7 @@ function refreshCheck() {
 }
 
 function refreshAll() {
+  syncInputsFromAsm();
   renderBin();
   renderWB();
   if (selectedPartId) selectPart(partById.get(selectedPartId));
@@ -566,13 +654,13 @@ function refreshAll() {
 
 // ---------- Save / load ----------
 function saveAutomatic() {
-  localStorage.setItem(SAVE_KEY, JSON.stringify(asm.toJSON()));
+  saves.setItem(SAVE_KEY, JSON.stringify(asm.toJSON()));
 }
 $('save').onclick = () => { saveAutomatic(); log('Build saved.', 'good'); };
 $('load').onclick = () => {
-  const raw = localStorage.getItem(SAVE_KEY);
+  const raw = saves.getItem(SAVE_KEY);
   if (!raw) return log('No saved build found.', 'bad');
-  asm.fromJSON(JSON.parse(raw));
+  try{asm.fromJSON(JSON.parse(raw))}catch{return log('Could not read the saved build.','bad')}
   applyBuildToScene();
   syncInputsFromAsm();
   refreshAll();
@@ -599,6 +687,7 @@ $('instant').onclick = () => {
 
 $('reset').onclick = () => {
   asm.installed.clear();
+  asm.occupied={pilot:false,copilot:false};
   flight.reset();
   held = null;
   applyBuildToScene();
@@ -608,6 +697,8 @@ $('reset').onclick = () => {
 };
 
 function syncInputsFromAsm() {
+  $('pilot').disabled=!asm.has('seat_pilot');
+  $('copilot').disabled=!asm.has('seat_copilot');
   $('fuel').value = asm.fuelFraction;
   $('pilot').checked = asm.occupied.pilot;
   $('copilot').checked = asm.occupied.copilot;
@@ -618,18 +709,23 @@ $('copilot').onchange = e => { asm.occupied.copilot = e.target.checked; renderWB
 
 // ---------- Engine buttons ----------
 $('startEngine').onclick = () => {
-  engineAudio.start(); // User gesture unlocks browser audio.
   const r = flight.startEngine();
+  if(r.ok)engineAudio.start();
   log(r.message, r.ok ? 'good' : 'bad');
 };
 $('stopEngine').onclick = () => { flight.stopEngine(); engineAudio.stop(); log('Engine shut down.'); };
 $('invertPitch').checked = invertedPitch;
 $('invertPitch').onchange = e => {
   invertedPitch = e.target.checked;
-  localStorage.setItem('c172-inverted-pitch', String(invertedPitch));
+  saves.setItem('c172-inverted-pitch', String(invertedPitch));
   log(`Pitch controls ${invertedPitch ? 'inverted' : 'normal'}.`);
 };
-$('resetFlight').onclick = () => { flight.reset(); seenWarnings = new Set(); log('Flight reset to the runway threshold.'); };
+function resetSortie(){
+  engineAudio.stop();engineAudio.setStall(false);flight.reset();throttleSetting=0;mixtureSetting=1;
+  flapsDown=false;keys.clear();seenWarnings.clear();look.yaw=look.pitch=0;
+  camera.position.set(0,4.6,641);
+}
+$('resetFlight').onclick = () => { resetSortie(); log('Flight reset to the runway threshold.'); };
 
 // Navigation and missions
 const tracker = new MissionTracker(airportById);
@@ -654,10 +750,13 @@ $('cancelMission').onclick = () => { if (tracker.active) { tracker.cancel(); log
 
 // ---------- Keyboard ----------
 window.addEventListener('keydown', e => {
+  if(!$('menu').classList.contains('hidden')||e.target.matches('input[type=text],input[type=search]'))return;
+  if(e.code.startsWith('Arrow'))e.preventDefault();
   const k = e.key.toLowerCase();
   keys.add(k);
   keys.add(e.code); // Physical key positions keep controls consistent on QWERTY and AZERTY.
   if (e.repeat) return;
+  if(k==='p')$('togglePanels').click();
   if (mode === 'walk') {
     if (k === 'e') interactE();
     if (k === 'g') dropHeld();
@@ -677,6 +776,7 @@ window.addEventListener('keydown', e => {
     }
   }
 });
+window.addEventListener('blur',()=>{keys.clear();leverGrab=null});
 window.addEventListener('keyup', e => {
   keys.delete(e.key.toLowerCase());
   keys.delete(e.code);
@@ -704,6 +804,14 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if(!$('menu').classList.contains('hidden')){
+    const angle=.93+.11*Math.sin(now*.00018);
+    showcaseCamera.position.set(Math.max(10,15/camera.aspect)*Math.sin(angle),3.6,-Math.max(10,15/camera.aspect)*Math.cos(angle));
+    showcaseCamera.aspect=camera.aspect;showcaseCamera.updateProjectionMatrix();
+    showcaseCamera.lookAt(0,1.3,-.6);
+    showcaseCamera.setViewOffset(innerWidth,innerHeight,-innerWidth*(innerWidth>760?.16:0),0,innerWidth,innerHeight);
+    renderer.render(showcase,showcaseCamera);return;
+  }
 
   if (mode === 'walk') {
     moveWalk(dt);
@@ -718,16 +826,27 @@ function frame(now) {
     updateThrottle(dt);
     const groundFt = world.heightAt(flight.px, flight.pz) / FT_M;
     const flightControls = readFlightControls();
+    flight.windKt=Number($('wind').value);world.setWind(flight.windKt,flight.elapsed);
     const snap = flight.update(dt, { ...flightControls, throttle: throttleSetting * mixtureSetting }, flapsDown, groundFt);
+    if(!snap.crashed&&world.hits(snap.px,snap.msl*FT_M,snap.pz)){
+      flight.crashed=snap.crashed=true;flight.stopEngine();snap.engineRunning=false;engineAudio.stop();
+      snap.warnings.push('Obstacle impact. Reset the flight.');
+    }
+    actuate(models,flightControls,snap,flapsDown,dt);
     engineAudio.update(snap.rpm, snap.throttle, snap.engineRunning);
     engineAudio.setStall(snap.warnings.some(w => w.startsWith('Stall')));
 
     aircraftGroup.rotation.order = 'YXZ';
-    aircraftGroup.position.set(snap.px, AIRCRAFT_Y + snap.msl * FT_M, snap.pz);
+    aircraftGroup.position.set(snap.px, AIRCRAFT_Y + snap.msl * FT_M + (snap.airborne?0:.03+1.56*Math.sin(THREE.MathUtils.degToRad(snap.pitch))), snap.pz);
     aircraftGroup.rotation.y = -THREE.MathUtils.degToRad(snap.heading);
     aircraftGroup.rotation.x = THREE.MathUtils.degToRad(snap.pitch);
     aircraftGroup.rotation.z = -THREE.MathUtils.degToRad(snap.roll);
 
+    sun.target.position.copy(aircraftGroup.position);
+    sun.position.copy(aircraftGroup.position).add(new THREE.Vector3(22,32,-26));
+    const warning=$('flightAlert');
+    const text=snap.crashed?'Impact  /  Reset flight':snap.warnings.join('  ·  ');
+    if(warning.textContent!==text)warning.textContent=text;
     const prop = models.get('propeller');
     if (prop && snap.engineRunning) prop.rotation.z += dt * (30 + 60 * snap.throttle);
 
@@ -762,13 +881,13 @@ function frame(now) {
       const target = aircraftGroup.position.clone()
         .add(fwd.clone().multiplyScalar(-9))
         .add(new THREE.Vector3(0, 2.5, 0));
-      camera.position.lerp(target, 0.1);
+      camera.position.lerp(target, 1-Math.exp(-dt*7));
       camera.lookAt(aircraftGroup.position);
     } else if (cameraMode === 'cockpit') {
       const pos = aircraftGroup.position.clone().add(new THREE.Vector3(-0.24, -0.38, -1.85).applyEuler(aircraftGroup.rotation));
       camera.position.copy(pos);
       // Look slightly down so the instrument panel sits in the lower middle of the view
-      camera.lookAt(pos.clone().add(fwd).add(new THREE.Vector3(0, -0.27, 0)));
+      camera.quaternion.copy(aircraftGroup.quaternion);camera.rotateX(-.21);
     } else {
       const horizontalRadius = orbitRadius * Math.cos(orbitPitch);
       camera.position.set(
@@ -782,6 +901,8 @@ function frame(now) {
       camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, 'YXZ')));
     }
 
+    camera.position.y=Math.max(camera.position.y,world.heightAt(camera.position.x,camera.position.z)+.55);
+    world.sky.position.copy(camera.position);
     $('flightInstruments').classList.toggle('hidden', cameraMode === 'cockpit');
     $('iasValue').textContent = snap.speed.toFixed(0);
     $('iasSub').textContent = `STALL ${flight.stallSpeed(flapsDown).toFixed(0)} KT`;
@@ -833,6 +954,7 @@ function frame(now) {
     }
   }
 
+  focusBox.visible=mode==='walk'&&!!selectedPartId&&!held&&!document.body.classList.contains('clean');
   renderer.render(scene, camera);
 }
 
@@ -843,15 +965,47 @@ window.addEventListener('resize', () => {
 });
 
 // ---------- Main menu ----------
+const showcase=new THREE.Scene(),showcaseCamera=new THREE.PerspectiveCamera(42,camera.aspect,.1,120);
+showcase.background=new THREE.Color(0xacc7cb);
+showcase.fog=new THREE.Fog(0xacc7cb,15,53);
+showcase.add(new THREE.HemisphereLight(0xfffaf1,0x939fa5,1.8));
+const keyLight=new THREE.DirectionalLight(0xfff0db,2.4);
+keyLight.position.set(7,11,-4);showcase.add(keyLight);
+const deck=new THREE.Mesh(new THREE.PlaneGeometry(150,150),new THREE.MeshStandardMaterial({color:0x677476}));
+deck.rotation.x=-Math.PI/2;showcase.add(deck);
+for(const part of aircraft.parts){
+  const copy=models.get(part.id).clone();copy.position.set(...part.pos);copy.position.y+=AIRCRAFT_Y;showcase.add(copy);
+}
+const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;
+const brush=shadowCanvas.getContext('2d'),fade=brush.createRadialGradient(64,64,3,64,64,64);
+fade.addColorStop(0,'#101d27cc');fade.addColorStop(1,'#101d2700');brush.fillStyle=fade;brush.fillRect(0,0,128,128);
+const shadowMat=new THREE.MeshBasicMaterial({transparent:true,map:new THREE.CanvasTexture(shadowCanvas),depthWrite:false});
+for(const [w,d,z] of [[4,11,-.5],[14,4,-1.7]]){
+  const shade=new THREE.Mesh(new THREE.PlaneGeometry(w,d),shadowMat);shade.position.set(-.4,.01,z);shade.rotation.x=-Math.PI/2;showcase.add(shade);
+}
 function openMenu(open) {
+  keys.clear();
+  document.body.classList.toggle('home',open);
   $('menu').classList.toggle('hidden', !open);
   if (open && lock.isLocked) lock.unlock();
-  $('menuContinue').disabled = !localStorage.getItem(SAVE_KEY);
+  if(open&&mode==='fly'){engineAudio.update(0,0,false);engineAudio.setStall(false)}
+  $('menuClose').textContent=mode==='fly'?'Resume flight':'Enter hangar';
+  $('menuContinue').disabled = !saves.getItem(SAVE_KEY);
 }
+$('togglePanels').onclick=()=>document.body.classList.toggle('clean');
 $('menuBtn').onclick = () => openMenu(true);
 $('menuClose').onclick = () => openMenu(false);
 $('menuHelp').onclick = () => $('helpPanel').classList.toggle('hidden');
+$('quickFlight').onclick=()=>{
+  setMode('walk');
+  quickRestore=asm.toJSON();
+  asm.fromJSON({...quickRestore,installed:aircraft.parts.map(p=>p.id)});
+  asm.occupied.pilot=true;if(!asm.fuelFraction)asm.fuelFraction=.75;
+  applyBuildToScene();refreshAll();openMenu(false);$('toFly').click();
+};
 $('menuNew').onclick = () => {
+  if(asm.installed.size&&!confirm('Replace your current build?'))return;
+  setMode('walk');
   asm.installed.clear();
   asm.fuelFraction = 1;
   asm.occupied = { pilot: false, copilot: false };
@@ -866,9 +1020,10 @@ $('menuNew').onclick = () => {
   log('New build started. Every part is on the racks and the floor.', 'good');
 };
 $('menuContinue').onclick = () => {
-  const raw = localStorage.getItem(SAVE_KEY);
+  setMode('walk');
+  const raw = saves.getItem(SAVE_KEY);
   if (!raw) return;
-  asm.fromJSON(JSON.parse(raw));
+  try{asm.fromJSON(JSON.parse(raw))}catch{return log('Could not read the saved build.','bad')}
   applyBuildToScene();
   syncInputsFromAsm();
   refreshAll();
@@ -877,7 +1032,7 @@ $('menuContinue').onclick = () => {
 };
 
 // ---------- Boot ----------
-const savedRaw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem('c172-build-v1');
+const savedRaw = saves.getItem(SAVE_KEY) ?? saves.getItem('c172-build-v1');
 if (savedRaw) {
   try { asm.fromJSON(JSON.parse(savedRaw)); } catch (_) { /* ignore a bad save */ }
 }
@@ -886,5 +1041,6 @@ applyBuildToScene();
 refreshAll();
 setMode('walk');
 openMenu(true);
+$('quickFlight').textContent='Quick flight';$('quickFlight').disabled=false;$('menuNew').disabled=false;
 log('Welcome to the hangar. Parts are on the racks and the floor. Walk up, look at one, press E.');
 requestAnimationFrame(frame);

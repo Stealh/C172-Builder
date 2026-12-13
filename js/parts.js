@@ -45,41 +45,41 @@ export const C172 = {
       requires: ['wing_left', 'wing_right'], pos: [0, -0.3, -1.0], size: [7, 0.06, 0.4], color: 0xd9d9d0,
       desc: 'Lower stall speed for landing. Lever is in the cockpit.' },
     { id: 'wing_struts', name: 'Wing struts', cat: 'Airframe', weight: 12, arm: 75,
-      requires: ['wing_left', 'wing_right'], pos: [0, 0, -1.7], size: [6, 0.05, 0.05], color: 0xb0b0a8,
+      requires: ['wing_left', 'wing_right'], pos: [0, -.92, -2.25], size: [6, 0.05, 0.05], color: 0xb0b0a8,
       desc: 'Brace the high wing to the fuselage.' },
 
     // ---------- Powerplant ----------
     { id: 'engine_mount', name: 'Engine mount', cat: 'Powerplant', weight: 15, arm: -3,
-      requires: [], pos: [0, -1.15, -3.6], size: [1.2, 1.2, 0.2], color: 0x666666,
+      requires: ['fuselage'], pos: [0, -1.12, -3.05], size: [1.2, 1.2, 0.2], color: 0x666666,
       desc: 'Bolts the engine to the firewall. Install this before fitting the engine.' },
     { id: 'engine', name: 'Lycoming O-320 engine (four cylinders)', cat: 'Powerplant', weight: 240, arm: -15,
-      requires: ['engine_mount'], pos: [0, -1.05, -3.45], size: [0.9, 0.9, 1.4], cyl: true, color: 0x8a8f99,
+      requires: ['engine_mount'], pos: [0, -1.12, -3.39], size: [0.9, 0.9, 1.4], cyl: true, color: 0x8a8f99,
       desc: 'Horizontally opposed four-cylinder engine. Install the engine mount first; it does not require other parts.' },
     { id: 'oil_system', name: 'Oil sump, filter and lines', cat: 'Powerplant', weight: 10, arm: -12,
-      requires: ['engine'], pos: [0, -1.85, -4.0], size: [0.6, 0.3, 0.6], color: 0x3a3a3a,
+      requires: ['engine'], pos: [0, -1.28, -3.37], size: [0.6, 0.3, 0.6], color: 0x3a3a3a,
       desc: 'Without oil the engine will not start or will seize quickly.' },
     { id: 'carburetor', name: 'Carburetor and air filter', cat: 'Powerplant', weight: 12, arm: -8,
-      requires: ['engine'], pos: [0, -1.65, -3.2], size: [0.4, 0.4, 0.4], color: 0x555555,
+      requires: ['engine'], pos: [0, -1.35, -3.19], size: [0.4, 0.4, 0.4], color: 0x555555,
       desc: 'Mixes fuel and air. Needs fuel lines connected.' },
     { id: 'magnetos', name: 'Magnetos (ignition)', cat: 'Powerplant', weight: 15, arm: -15,
-      requires: ['engine'], pos: [0.4, -1.15, -3.8], size: [0.3, 0.3, 0.3], color: 0x444444,
+      requires: ['engine'], pos: [0.06, -1.15, -3.16], size: [0.3, 0.3, 0.3], color: 0x444444,
       desc: 'Provides spark. The engine will not fire without them.' },
     { id: 'alternator', name: 'Alternator', cat: 'Powerplant', weight: 20, arm: -15,
-      requires: ['engine'], pos: [-0.5, -0.95, -3.8], size: [0.35, 0.35, 0.35], color: 0x555555,
+      requires: ['engine'], pos: [-0.18, -1.06, -3.54], size: [0.35, 0.35, 0.35], color: 0x555555,
       desc: 'Charges the battery in flight. Without it the battery drains.' },
     { id: 'starter', name: 'Starter motor', cat: 'Powerplant', weight: 14, arm: -12,
-      requires: ['engine', 'battery'], pos: [-0.5, -1.45, -3.8], size: [0.3, 0.3, 0.3], color: 0x555555,
+      requires: ['engine', 'battery'], pos: [0.19, -1.22, -3.55], size: [0.3, 0.3, 0.3], color: 0x555555,
       desc: 'Turns the engine over. Needs the battery and master switch.' },
     { id: 'propeller', name: 'Two-blade fixed-pitch propeller', cat: 'Powerplant', weight: 25, arm: -30,
       requires: ['engine'], pos: [0, -1.11, -3.98], size: [2.0, 0.15, 0.05], color: 0x2a2a2a,
       desc: 'Converts engine power into thrust. Must be attached to the crankshaft.' },
     { id: 'spinner', name: 'Propeller spinner', cat: 'Powerplant', weight: 3, arm: -32,
-      requires: ['propeller'], pos: [0, -1.01, -3.94], size: [0.52, 0.52, 0.43], cyl: true, color: 0xdddddd,
+      requires: ['propeller'], pos: [0, -1.11, -3.94], size: [0.52, 0.52, 0.43], cyl: true, color: 0xdddddd,
       desc: 'Cosmetic and streamlining cone on the prop hub.' },
 
     // ---------- Landing gear ----------
     { id: 'gear_nose', name: 'Nose gear strut', cat: 'Landing gear', weight: 40, arm: 20,
-      requires: ['fuselage'], pos: [0, -1.78, -2.77], size: [0.12, 1.0, 0.12], color: 0x777777,
+      requires: ['fuselage'], pos: [0, -1.78, -3.15], size: [0.12, 1.0, 0.12], color: 0x777777,
       desc: 'Steerable nose wheel strut.' },
     { id: 'gear_main', name: 'Main gear legs', cat: 'Landing gear', weight: 80, arm: 70,
       requires: ['fuselage'], pos: [0, -1.81, -1.49], size: [3.0, 0.14, 0.14], color: 0x777777,
@@ -104,7 +104,7 @@ export const C172 = {
 
     // ---------- Electrical ----------
     { id: 'battery', name: 'Battery', cat: 'Electrical', weight: 25, arm: 60,
-      requires: ['fuselage'], pos: [0, -0.6, -0.8], size: [0.4, 0.3, 0.5], color: 0x333399,
+      requires: ['fuselage'], pos: [0, -1.23, -0.8], size: [0.4, 0.3, 0.5], color: 0x333399,
       desc: 'Provides power to start the engine and run avionics.' },
 
     // ---------- Cockpit ----------
@@ -131,10 +131,10 @@ export const C172 = {
 
     // ---------- Avionics and other ----------
     { id: 'static_port', name: 'Static port', cat: 'Other', weight: 1, arm: 75,
-      requires: ['fuselage'], pos: [0.62, -0.3, -1.2], size: [0.02, 0.08, 0.08], color: 0xcccccc,
+      requires: ['fuselage'], pos: [0.545, -.95, -1.2], size: [0.02, 0.08, 0.08], color: 0xcccccc,
       desc: 'Air pressure sensor for altitude.' },
     { id: 'antenna', name: 'Radio antenna', cat: 'Avionics', weight: 1, arm: 75,
-      requires: ['fuselage'], pos: [0, 0.6, 3.0], size: [0.04, 0.5, 0.04], color: 0x111111,
+      requires: ['fuselage'], pos: [0, -.02, -.91], size: [0.04, 0.5, 0.04], color: 0x111111,
       desc: 'Radios need an antenna to work.' },
   ],
 };

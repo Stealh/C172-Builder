@@ -1,0 +1,59 @@
+/* Workshop and flight deck */
+:root{--accent:#70e1c4;--accent-2:#157961;--muted:#a9bac5;--line:#ffffff20;--panel:rgba(12,25,32,.95);--radius:12px}
+body{font-family:"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;color:#f1f5f2}
+body.home>:not(#menu):not(#view):not(script){display:none!important}
+#menu{justify-content:flex-start;padding:5vw 6vw;background:linear-gradient(90deg,#09191ff7 0%,#09191fe6 21%,#0d202885 39%,transparent 65%),linear-gradient(0deg,#0b191f88,transparent 24%);overflow:auto}
+.menu-card{background:none;box-shadow:none;border:0;padding:0;width:min(345px,40vw);max-height:90vh;overflow:auto;scrollbar-width:thin}
+.menu-card .logo{font-size:clamp(54px,7vw,100px);line-height:.98;font-weight:650;letter-spacing:-.06em}
+.menu-card .logo span{display:block;color:#f2f6ec;font-size:.57em;letter-spacing:-.045em;font-weight:350}
+.menu-card .tag{font-size:15px;line-height:1.55;margin:22px 0 30px;color:#d4e0df;max-width:290px}
+.station,.serial{font:600 11px/1.6 Consolas,monospace;letter-spacing:.18em;color:#85e6ce}
+.station{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.station:before{content:"";width:32px;height:2px;background:currentColor}
+.serial{position:fixed;right:5vw;bottom:6vh;color:white;letter-spacing:.12em;border-left:2px solid #78e2c6;padding-left:16px}
+.menu-card .btn{text-align:left;padding:13px 17px;border-radius:7px;letter-spacing:.015em;background:#172b32ba;border:1px solid #cce5e52f;color:white;font-weight:550}
+.menu-card .btn:not(:disabled)::after{content:"→";float:right}
+.menu-card .btn:disabled{opacity:.5}
+.btn.primary,.tab.active,#cameraBar .btn.active,.fit,#quickFlight{background:var(--accent);border:1px solid var(--accent);color:#082324;box-shadow:none;font-weight:650}
+.btn:hover:not(:disabled),.fit:hover,.btn.primary:hover{background:#a6f1dc;color:#0b2126}
+#menuClose,#menuHelp{border:none;background:none;padding:7px 0;color:#e3ebe9;font-size:13px}
+#menuClose:hover,#menuHelp:hover{color:var(--accent)}
+.panel,#topbar,#flightInstruments,#cameraBar,#hintBar{background:#0d1d25ed;border:1px solid #b5d7e128;box-shadow:0 6px 24px #020e1526;backdrop-filter:blur(14px)}
+#topbar{height:52px;padding:0 16px}
+#topbar .brand span,.good,#left h3{color:var(--accent)}
+#left h2{font-size:17px;font-weight:600;letter-spacing:0;text-transform:none}
+#left h3,.card h3{font-size:10px;font-weight:650;letter-spacing:.15em;text-transform:uppercase;margin:14px 0 7px}
+#partsScroll{min-height:0;padding:0 12px 12px}
+#partsList .row{position:relative;padding:10px 68px 10px 8px;min-height:50px;border-bottom:1px solid #ffffff0f;border-radius:4px}
+.row .name{font-size:12px;line-height:1.4;font-weight:550}
+.row .where{font-size:10px;color:#99b2bf;line-height:1.35}
+.row.selected{background:#74dac61c;box-shadow:inset 2px 0 var(--accent)}
+.fit{position:absolute;right:5px;top:50%;transform:translateY(-50%);border-radius:5px;padding:5px 7px;font:600 11px "Segoe UI";cursor:pointer}
+.fit.wait,.done .fit{background:#ffffff08;color:#aabdc7;border-color:#ffffff21}
+.row.done{opacity:1}.done .name{color:#86dcbf;text-decoration:none}
+#progressFill{background:var(--accent)}
+.filter{display:flex;gap:6px;margin-top:12px}#findPart{min-width:0;width:100%;border:1px solid #ffffff26;color:white;background:#09171e;padding:8px;border-radius:6px}
+#nextPart{white-space:nowrap}button,input,select{accent-color:var(--accent)}
+#right .card{padding:0 2px 14px;border:0;border-bottom:1px solid #ffffff1f;border-radius:0;background:transparent}
+#right .card:last-child{border:none}#right h3{color:#8edbc9}
+#bottom{height:77px;pointer-events:auto;font:12px/1.45 "Segoe UI"}
+#hintBar{bottom:97px;white-space:normal;max-width:calc(100vw - 670px);text-align:center;line-height:1.45}
+.flying #left,.flying #right>.card:not(#flyPanel){display:none}
+.flying #right{width:274px;max-height:calc(100vh - 218px)}
+.flying #bottom{left:12px;top:82px;right:auto;bottom:auto;width:230px;height:auto;max-height:128px;background:#0a1a22c9}
+.flying #log>div:nth-child(n+4){display:none}
+.flying #flightInstruments{bottom:18px;max-width:calc(100vw - 28px);background:#091820ec}
+.instrument-value{font-family:Consolas,monospace;font-weight:500;letter-spacing:-.04em}
+#lookHint{font-size:11px;background:#0d1d25b8;padding:5px 9px;border-radius:6px}
+#hud{line-height:1.65;font-size:11px}
+#wind{margin-left:auto}
+#togglePanels{font-size:12px}
+.clean #right,.clean #left,.clean #bottom,.clean #hintBar,.clean #lookHint{display:none!important}
+@media(max-width:1100px){#hintBar{max-width:calc(100vw - 540px)}#bottom{left:254px;right:272px}.flying #bottom{max-width:170px}.flying #right{width:235px}}
+@media(max-width:800px){.serial,.brand span,#modeTitle{display:none}#topbar{padding:0 6px;gap:5px}#topbar button{font-size:11px;padding:6px}.menu-card{width:min(360px,90vw)}#menu{background:#08191ebd}#hintBar{max-width:94vw;width:90vw;bottom:92px}#bottom{left:6px;right:6px}.flying #bottom{display:none}#cameraBar{top:72px;bottom:auto}#lookHint{display:none}.flying #right{top:122px;max-height:calc(100vh - 235px)}}
+
+
+#locate{margin-top:9px;color:var(--accent)}
+#locate:hover:not(:disabled){color:#0a1a1c}
+#flightAlert{display:none}
+.flying #flightAlert:not(:empty){display:block;position:fixed;left:50%;transform:translateX(-50%);bottom:146px;max-width:45vw;color:#ffdc94;background:#2c1b13ed;padding:9px 16px;font-weight:600;z-index:10;border-radius:6px;pointer-events:none}

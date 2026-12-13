@@ -1,3 +1,4 @@
+import {landscape,skyDome} from './scenery.js';
 // world.js
 // The flying world: rolling terrain with several airports, trees and beacons. Units are metres.
 // Each airport sits on a flat pad at its elevation (see terrain.js), with a runway at its heading.
@@ -30,13 +31,13 @@ function rng(seed) {
 
 function buildTerrain() {
   const size = WORLD_HALF * 2;
-  const seg = 200;
+  const seg = 480;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colours = new Float32Array(pos.count * 3);
-  const grassLow = new THREE.Color(0x5d8c3e);
-  const grassHigh = new THREE.Color(0x35602a);
+  const grassLow = new THREE.Color(0x8b995d);
+  const grassHigh = new THREE.Color(0x495d37);
   const rock = new THREE.Color(0x7d766a);
   const snow = new THREE.Color(0xe9eef2);
   const c = new THREE.Color();
@@ -50,6 +51,10 @@ function buildTerrain() {
     const gz = (terrainHeight(x, z + e) - terrainHeight(x, z - e)) / (2 * e);
     const grad = Math.hypot(gx, gz);
     c.copy(grassLow).lerp(grassHigh, smooth(40, 240, h));
+    if(h<200&&!nearAirport(x,z,20)){
+      const f=Math.sin(81*Math.floor((x+.25*z)/240)+109*Math.floor((z-.25*x)/175));
+      c.lerp(new THREE.Color(f>.44?0xb7a260:f<-.45?0x52603b:0x95865a),.35);
+    }
     const steep = smooth(0.45, 0.8, grad);
     c.lerp(rock, steep);
     c.lerp(snow, smooth(300, 380, h) * (1 - steep * 0.7));
@@ -57,7 +62,25 @@ function buildTerrain() {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  // Interpolate the exact two triangles rendered for each ground cell.
+  const heightAt=(x,z)=>{
+    const u=THREE.MathUtils.clamp((x/size+.5)*seg,0,seg-.0001), v=THREE.MathUtils.clamp((z/size+.5)*seg,0,seg-.0001);
+    const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=i+j*(seg+1);
+    const y=idx=>pos.getY(idx);
+    return a+b<=1 ? y(k)*(1-a-b)+y(k+1)*a+y(k+seg+1)*b :
+      y(k+seg+2)*(a+b-1)+y(k+1)*(1-b)+y(k+seg+1)*(1-a);
+  };
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+  const ctx=canvas.getContext('2d'),rand=rng(14);
+  ctx.fillStyle='#efece3';ctx.fillRect(0,0,512,512);
+  for(let n=0;n<57000;n++){
+    ctx.fillStyle=rand()<.5?'#4c462524':'#fffffe55';
+    ctx.fillRect(rand()*512,rand()*512,1+rand()*2,1+rand()*3);
+  }
+  const map=new THREE.CanvasTexture(canvas);map.wrapS=map.wrapT=THREE.RepeatWrapping;map.repeat.set(130,130);map.anisotropy=4;
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:1}));
+  mesh.receiveShadow=true;
+  return {mesh,heightAt};
 }
 
 // One airport, built in its own group: origin at the runway centre, runway along local z.
@@ -65,31 +88,40 @@ function buildAirport(ap) {
   const g = new THREE.Group();
   g.position.set(ap.x, ap.elevM, ap.z);
   g.rotation.y = -ap.heading * DEG;
-  const asphalt = new THREE.MeshStandardMaterial({ color: 0x3b3e44, roughness: 0.9 });
+  const asphalt = new THREE.MeshStandardMaterial({ color: 0x414244, roughness: 0.9 });
   const concrete = new THREE.MeshStandardMaterial({ color: 0x8e9196, roughness: 0.9 });
   const paint = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.6 });
-  const flat = (w, l, mat, x, z, y = 0.2) => {
+  const flat = (w, l, mat, x, z, y = 0.018) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), mat);
     m.rotation.x = -Math.PI / 2;
     m.position.set(x, y, z);
-    g.add(m);
+    m.receiveShadow=true; g.add(m);
   };
   const solid = (w, h, d, colour, x, y, z) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
       new THREE.MeshStandardMaterial({ color: colour, roughness: 0.7 }));
     m.position.set(x, y, z);
     m.castShadow = m.receiveShadow = true;
-    g.add(m);
+    m.receiveShadow=true; g.add(m);
   };
 
   // Runway with centreline, edges and threshold bars
   const half = ap.runway / 2;
   flat(RUNWAY.width, ap.runway, asphalt, 0, 0);
-  for (let z = -half + 60; z < half - 60; z += 60) flat(0.9, 30, paint, 0, z, 0.25);
-  flat(0.6, ap.runway, paint, -RUNWAY.width / 2 + 0.8, 0, 0.25);
-  flat(0.6, ap.runway, paint, RUNWAY.width / 2 - 0.8, 0, 0.25);
+  for (let z = -half + 95; z < half - 75; z += 60) flat(0.9, 30, paint, 0, z, 0.048);
+  flat(0.6, ap.runway, paint, -RUNWAY.width / 2 + 0.8, 0, 0.048);
+  flat(0.6, ap.runway, paint, RUNWAY.width / 2 - 0.8, 0, 0.048);
   for (const z of [-half + 25, half - 25]) {
-    for (let i = -2; i <= 2; i++) flat(2.2, 18, paint, i * 3.6, z, 0.25);
+    for (let i = -2; i <= 2; i++) flat(2.2, 18, paint, i * 3.6, z, 0.048);
+  }
+
+  for(const end of [-1,1]){
+    const c=document.createElement('canvas');c.width=256;c.height=384;
+    const ctx=c.getContext('2d');ctx.font='bold 212px Arial';ctx.textAlign='center';ctx.fillStyle='#f9f8ef';
+    const num=Math.round((ap.heading+(end<0?180:0))/10)%36||36;
+    ctx.fillText(String(num).padStart(2,'0'),128,264,238);
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(13,25),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+    label.rotation.x=-Math.PI/2;label.rotation.z=end<0?Math.PI:0;label.position.set(0,.068,end*(half-49));g.add(label);
   }
 
   // Parallel taxiway on the east side
@@ -116,10 +148,12 @@ function buildAirport(ap) {
     new THREE.MeshStandardMaterial({ color: 0xffffff }));
   pole.position.set(-60, 6, half + 50);
   g.add(pole);
-  const sock = new THREE.Mesh(new THREE.ConeGeometry(1.2, 6, 12),
-    new THREE.MeshStandardMaterial({ color: 0xff6a1a, roughness: 0.8 }));
-  sock.rotation.z = Math.PI / 2;
-  sock.position.set(-60, 12, half + 50);
+  const sock=new THREE.Group();
+  sock.name='sock';sock.position.set(-60,12,half+50);
+  for(let n=0;n<5;n++){
+    const band=new THREE.Mesh(new THREE.CylinderGeometry(.56-.075*n,.485-.075*n,.78,12,1,true),new THREE.MeshStandardMaterial({color:n%2?0xf9f6ec:0xff5517,side:THREE.DoubleSide}));
+    band.position.y=-.78*(n+.5);sock.add(band);
+  }
   g.add(sock);
 
   // Tall beacon with a red light, visible from a distance to find the field
@@ -134,40 +168,16 @@ function buildAirport(ap) {
   return g;
 }
 
-function buildTrees() {
-  const count = 1800;
-  const geo = new THREE.ConeGeometry(4, 12, 6);
-  geo.translate(0, 6, 0);
-  const mesh = new THREE.InstancedMesh(geo,
-    new THREE.MeshStandardMaterial({ color: 0x2f5a2c, roughness: 0.9 }), count);
-  const rand = rng(20261212);
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const p = new THREE.Vector3();
-  const s = new THREE.Vector3();
-  let placed = 0;
-  let tries = 0;
-  while (placed < count && tries < count * 20) {
-    tries++;
-    const x = (rand() * 2 - 1) * WORLD_HALF * 0.95;
-    const z = (rand() * 2 - 1) * WORLD_HALF * 0.95;
-    if (nearAirport(x, z, 80)) continue;
-    const h = terrainHeight(x, z);
-    if (h > 330) continue;               // above the treeline
-    const scale = 0.7 + rand() * 0.8;
-    p.set(x, h, z);
-    s.set(scale, scale, scale);
-    m.compose(p, q, s);
-    mesh.setMatrixAt(placed++, m);
+export function buildWorld(){
+  const root=new THREE.Group(), sky=skyDome(), {mesh,heightAt}=buildTerrain();
+  root.add(mesh,sky,...AIRPORTS.map(buildAirport));
+  const hits=landscape(root,heightAt,rng(7231));
+  const socks=root.children.map(g=>g.getObjectByName('sock')).filter(Boolean);
+  function setWind(knots,time){
+    for(const sock of socks){
+      sock.rotation.order='YXZ';sock.rotation.y=-sock.parent.rotation.y;
+      sock.rotation.z=.09+Math.min(1,knots/15)*1.39+.045*Math.sin(time*3);
+    }
   }
-  mesh.count = placed;
-  mesh.instanceMatrix.needsUpdate = true;
-  return mesh;
-}
-
-// Builds the whole world. `root` is hidden in the hangar and shown in flight mode.
-export function buildWorld() {
-  const root = new THREE.Group();
-  root.add(buildTerrain(), ...AIRPORTS.map(buildAirport), buildTrees());
-  return { root, heightAt: (x, z) => terrainHeight(x, z) };
+  return {root,sky,heightAt,hits,setWind};
 }

@@ -1,0 +1,88 @@
+import fs from 'node:fs';
+import {registerHooks} from 'node:module';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync('Skyhawk.html','utf8');
+const imports=JSON.parse(html.split('<script type="importmap">')[1].split('</script>')[0]).imports;
+const packed=JSON.parse(html.split('const packedAssets=')[1].split(';')[0]);
+const nodes={},queue=[],store=new Map();
+class Elem {
+ constructor(){this.style={};this.children=[];this.dataset={};this.value='';this.ownerDocument=globalThis.document;const c=new Set();this.classList={add:k=>c.add(k),remove:k=>c.delete(k),contains:k=>c.has(k),toggle:(k,b)=>b?c.add(k):c.delete(k)}}
+ appendChild(e){this.children.push(e)} add(){}setAttribute(){} addEventListener(){} prepend(){} click(){this.onclick()} getContext(){return new Proxy({},{get:(o,k)=>o[k]||(()=>({addColorStop(){}}))})}
+}
+globalThis.document={createElement:()=>new Elem(),getElementById:k=>{assert(html.includes('id="'+k+'"'),k);return nodes[k]??=new Elem()},addEventListener(){},querySelectorAll:()=>[]}
+Object.assign(globalThis,{window:globalThis,innerWidth:1366,innerHeight:768,devicePixelRatio:1,addEventListener(){},Option:Elem,confirm:()=>true,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},requestAnimationFrame:cb=>queue.push(cb),skyhawkURL:k=>packed[k][1],skyhawkAsset:async k=>new Response(Buffer.from(packed[k][1],'base64'))});
+document.body=new Elem();
+registerHooks({resolve(id,c,next){return imports[id]?{shortCircuit:true,url:'test:'+id}:next(id,c)},load(url,c,next){
+ if(!url.startsWith('test:'))return next(url,c);
+ let source=Buffer.from(imports[url.slice(5)].split(',')[1],'base64').toString();
+ if(url==='test:app/main.js')source=source.replace('new THREE.WebGLRenderer({ antialias: true })','({domElement:document.createElement(),shadowMap:{},setPixelRatio(){},setSize(){},render(){}})')+'\nexport {asm,flight,models,world,changePart,aircraft,holdPart,dropHeld,aircraftGroup,mode};';
+ if(url==='test:app/models.js')source=source.replace('new THREE.TextureLoader()','{loadAsync:()=>new THREE.Texture()}');
+ return {shortCircuit:true,format:'module',source}
+}});
+const t=await import('three'),app=await import('app/main.js');
+const {asm,flight,models,world,aircraft,changePart}=app;
+let now=performance.now();const tick=()=>queue.shift()(now+=16);
+tick();nodes.menuNew.click();tick();
+for(const part of aircraft.parts){
+ const model=models.get(part.id);
+ const b=new t.Box3().setFromObject(model);assert(!b.isEmpty()&&Number.isFinite(b.min.x),part.id);
+ if(Math.abs(b.min.x)>18||b.max.x>18||b.min.z< -14||b.max.z>14)console.log('Outside',part.id,b.min,b.max);
+ app.holdPart(part.id);app.dropHeld();changePart(part)
+}
+for(const part of aircraft.parts)if(!asm.has(part.id))changePart(part);
+console.log('Assembled',asm.installed.size,asm.flightCheck());
+assert(asm.flightCheck().ok);changePart(aircraft.parts[0]);assert(asm.has('fuselage'));
+for(const k of ['gear_nose','gear_main','wheels'])models.get(k).traverse(m=>{if(m.isMesh)assert(m.material.map&&m.geometry.attributes.uv)});
+nodes.toFly.click();tick();assert.equal(app.mode,'fly');assert(flight.startEngine().ok);tick();
+for(let i=0;i<1800;i++){
+ let s=flight.update(1/60,{pitch:flight.speedIAS>52&&flight.theta<.14?1:0,throttle:1,roll:0,yaw:0},false,0);
+ if(i%300===299)console.log('t',(i+1)/60,'ias',Math.round(s.speed),'agl',Math.round(s.altitude),s.airborne,s.crashed)
+}
+assert(flight.airborne);assert(flight.altitude>10);
+nodes.toWalk.click();tick();nodes.quickFlight.click();tick();console.log('Quick flight',app.mode);
+console.log('PASS');
+
+
+nodes.toWalk.click();nodes.reset.click();
+changePart(aircraft.parts[0]);const previous=asm.toJSON();
+nodes.quickFlight.click();tick();assert.equal(app.mode,'fly');nodes.toWalk.click();tick();
+assert.deepEqual(asm.toJSON(),previous);
+asm.fromJSON({installed:['wheels','magnetos','bad','fuel_lines','fuselage'],fuelFraction:3,occupied:{copilot:true}});
+assert.deepEqual([...asm.installed],['fuselage']);assert(!asm.occupied.copilot);assert.equal(asm.fuelFraction,1);
+asm.fromJSON({installed:aircraft.parts.map(p=>p.id).reverse(),fuelFraction:.65,occupied:{pilot:true}});
+assert(asm.flightCheck().ok);assert.equal(asm.installed.size,35);
+for(const p of aircraft.parts){
+ if(p.requires.length){const bad=new (asm.constructor)(aircraft);assert(!bad.install(p.id).ok)}
+ if(asm.dependentsOf(p.id).length)assert(!asm.remove(p.id).ok)
+}
+const {AIRPORTS}=await import('app/airports.js');
+for(const ap of AIRPORTS){
+ let angle=ap.heading*Math.PI/180;
+ for(let z=-ap.runway/2;z<=ap.runway/2;z+=5){
+   const x=ap.x+Math.sin(angle)*z,y=ap.z-Math.cos(angle)*z;
+   assert(Math.abs(world.heightAt(x,y)-ap.elevM)<.005,ap.id);
+   assert(!world.hits(x,ap.elevM,y),ap.id);
+ }
+}
+console.log('Airfields',AIRPORTS.length,'instances',world.root.children.filter(m=>m.isInstancedMesh).map(o=>o.count));
+flight.reset();assert(flight.startEngine().ok);
+const ctrl={throttle:1,brake:1,pitch:0,yaw:0,roll:0,trim:0};
+for(let i=0;i<240;i++)flight.update(1/60,ctrl,true,0);
+assert(flight.flapRatio>.99);assert(flight.fuel<flight.totalFuelLb());
+let fuel=flight.fuel;flight.stopEngine();flight.startEngine();assert.equal(fuel,flight.fuel);
+flight.windKt=10;flight.airborne=true;flight.msl=600;flight.tas=130;flight.theta=.06;ctrl.brake=0;
+for(let i=0;i<60;i++)flight.update(1/60,ctrl,false,0);
+assert(flight.px>3);
+flight.reset();flight.airborne=true;flight.msl=.2;flight.gamma=-.28;flight.tas=110;
+flight.update(.03,ctrl,false,0);assert(flight.crashed);assert(!flight.engineRunning);
+console.log('PASS save, dependencies, runway profile, wind, fuel, flap travel, hard landing');
+
+
+nodes.toWalk.click();nodes.quickFlight.click();assert(flight.startEngine().ok);
+flight.windKt=0;
+for(let i=0;i<2700;i++){
+ const y=world.heightAt(flight.px,flight.pz)/.3048;
+ flight.update(1/60,{pitch:flight.speedIAS>53&&flight.theta<.15?1:0,throttle:1,roll:0,yaw:0,brake:0},false,y);
+ if(flight.crashed||world.hits(flight.px,flight.msl*.3048,flight.pz))throw Error('Departure impact at '+flight.pz);
+}
+assert(flight.airborne);console.log('SKH departure',flight.snapshot());

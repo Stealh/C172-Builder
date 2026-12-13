@@ -6,7 +6,7 @@
 import { AIRPORTS } from './airports.js';
 
 const DEG = Math.PI / 180;
-const PAD_HALF_WIDTH = 120;   // metres either side of the runway centreline
+const PAD_HALF_WIDTH = 395;   // metres either side of the runway centreline
 const PAD_EXTRA = 250;        // metres beyond each runway end
 
 const smooth = (a, b, x) => {

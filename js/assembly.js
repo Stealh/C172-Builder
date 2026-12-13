@@ -34,6 +34,7 @@ export class Assembly {
 
   // Returns { ok, message }
   install(id) {
+    if (!this.byId.has(id)) return {ok:false,message:'Unknown part.'};
     if (this.installed.has(id)) return { ok: false, message: 'Already installed.' };
     const missing = this.missingFor(id);
     if (missing.length) {
@@ -49,6 +50,8 @@ export class Assembly {
     if (deps.length) {
       return { ok: false, message: `Remove ${deps.join(', ')} first.` };
     }
+    if (id==='seat_pilot') this.occupied.pilot=false;
+    if (id==='seat_copilot') this.occupied.copilot=false;
     this.installed.delete(id);
     return { ok: true, message: `Removed ${this.byId.get(id).name}.` };
   }
@@ -96,6 +99,7 @@ export class Assembly {
 
   flightCheck() {
     const needed = [
+      'oil_system','carburetor','magnetos','starter','flaps',
       'fuselage', 'wing_left', 'wing_right', 'stabilizer', 'fin', 'rudder', 'elevators',
       'ailerons', 'wing_struts', 'gear_nose', 'gear_main', 'wheels', 'engine',
       'propeller', 'fuel_tank_left', 'fuel_tank_right', 'fuel_selector', 'fuel_lines',
@@ -112,12 +116,24 @@ export class Assembly {
 
   // Serialize for localStorage save
   toJSON() {
-    return { installed: [...this.installed], fuelFraction: this.fuelFraction, occupied: this.occupied };
+    return { installed: [...this.installed], fuelFraction: this.fuelFraction, occupied: {...this.occupied} };
   }
 
   fromJSON(data) {
-    this.installed = new Set((data.installed || []).filter(id => this.byId.has(id)));
-    this.fuelFraction = typeof data.fuelFraction === 'number' ? data.fuelFraction : 1;
-    this.occupied = data.occupied || { pilot: false, copilot: false };
+    if(!Array.isArray(data?.installed))throw Error('Invalid build');
+    const requested=new Set(data.installed);
+    this.installed.clear();
+    let changed;
+    do{
+      changed=false;
+      for(const id of requested){
+        if(!this.has(id)&&this.byId.has(id)&&!this.missingFor(id).length){
+          this.installed.add(id); changed=true;
+        }
+      }
+    }while(changed);
+    this.fuelFraction=Number.isFinite(data.fuelFraction)?Math.min(1,Math.max(0,data.fuelFraction)):1;
+    this.occupied={pilot:this.has('seat_pilot')&&data.occupied?.pilot===true,
+      copilot:this.has('seat_copilot')&&data.occupied?.copilot===true};
   }
 }
