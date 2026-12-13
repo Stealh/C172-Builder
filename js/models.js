@@ -240,7 +240,7 @@ const BUILDERS = {
   ),
 
   fuel_lines: () => group(...[-1,1].flatMap(d=>{
-    const route=[[d*2.25,.17,-.25],[d*.49,.17,-.25],[d*.47,.15,.19],[d*.44,-.84,.19],[0,-.86,-.49]];
+    const route=[[d*2.25,.323,-.25],[d*.49,.29,-.25],[d*.47,.265,.19],[d*.44,-.84,.19],[0,-.86,-.49]];
     return route.slice(1).map((b,i)=>rod(route[i],b,.007,std(DARK)));
   }),rod([0,-.86,-.49],[0,-.86,-1.7],.007,std(DARK))),
 
@@ -293,13 +293,13 @@ function fuelTank(side) {
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const lx = p.getX(i);
-    p.setX(i, side * lx);
-    p.setY(i, p.getY(i) + (.058 + .046 * lx));
+    // Follow wing dihedral without reversing triangle winding on the left.
+    p.setY(i, p.getY(i) + side * .024 * lx);
   }
   geo.computeVertexNormals();
   return group(
     mesh(geo, std(0xdfe3e7, 0.5, 0.2)),
-    cyl(0.04, 0.04, 0.055, std(0x2a2d31, 0.6, 0.1), side * 0.5, 0.133, 0, 'y', 12),
+    cyl(0.04, 0.04, 0.068, std(0x2a2d31, 0.6, 0.1), side * 0.5, 0.064, 0, 'y', 12),
   );
 }
 

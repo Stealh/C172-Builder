@@ -33,6 +33,21 @@ for(const part of aircraft.parts)if(!asm.has(part.id))changePart(part);
 console.log('Assembled',asm.installed.size,asm.flightCheck());
 assert(asm.flightCheck().ok);changePart(aircraft.parts[0]);assert(asm.has('fuselage'));
 for(const k of ['gear_nose','gear_main','wheels'])models.get(k).traverse(m=>{if(m.isMesh)assert(m.material.map&&m.geometry.attributes.uv)});
+// Sample both skins at every tank body vertex, excluding the filler cap.
+app.aircraftGroup.updateMatrixWorld(true);
+for(const side of ['left','right']){
+  const wing=models.get('wing_'+side);
+  const tank=models.get('fuel_tank_'+side).children[0];
+  const vertices=tank.geometry.attributes.position;
+  for(let i=0;i<vertices.count;i++){
+    const point=tank.localToWorld(new t.Vector3().fromBufferAttribute(vertices,i));
+    const origin=point.clone();origin.y+=1;
+    const hits=new t.Raycaster(origin,new t.Vector3(0,-1,0)).intersectObject(wing,true);
+    assert(hits.length>=2 && hits[0].point.y>point.y && hits[1].point.y<point.y,side+' tank outside wing at '+point.toArray());
+  }
+}
+console.log('PASS wing tank clearance');
+
 // Check axial travel and pilot sightlines on the assembled aircraft.
 const {positionKnobs}=await import('app/cockpit.js');
 const consolePart=models.get('throttle_console');

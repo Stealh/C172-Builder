@@ -90,10 +90,10 @@ export const C172 = {
 
     // ---------- Fuel ----------
     { id: 'fuel_tank_left', name: 'Left fuel tank', cat: 'Fuel', weight: 10, arm: 90,
-      requires: ['wing_left'], pos: [-2.25, -0.46, -1.75], size: [1.2, 0.04, 0.7], color: 0xdfe3e7,
+      requires: ['wing_left'], pos: [-2.25, -0.277, -1.75], size: [1.2, 0.04, 0.7], color: 0xdfe3e7,
       desc: 'Holds fuel in the left wing. Fuel weight is added to the aircraft.' },
     { id: 'fuel_tank_right', name: 'Right fuel tank', cat: 'Fuel', weight: 10, arm: 90,
-      requires: ['wing_right'], pos: [2.25, -0.46, -1.75], size: [1.2, 0.04, 0.7], color: 0xdfe3e7,
+      requires: ['wing_right'], pos: [2.25, -0.277, -1.75], size: [1.2, 0.04, 0.7], color: 0xdfe3e7,
       desc: 'Holds fuel in the right wing.' },
     { id: 'fuel_selector', name: 'Fuel selector valve', cat: 'Fuel', weight: 2, arm: 75,
       requires: ['fuel_tank_left', 'fuel_tank_right'], pos: [0,-1.425,-1.99], size: [0.2, 0.2, 0.2], color: 0xcc3333,

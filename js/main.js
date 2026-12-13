@@ -406,7 +406,7 @@ function syncYokes(){
 $('yokeView').onclick=()=>{hideYokes=!hideYokes;syncYokes()};
 function setCameraMode(next) {
   look.yaw=look.pitch=0;
-  camera.fov=next==='cockpit'?74:65;camera.updateProjectionMatrix();
+  camera.fov=next==='cockpit'?58:65;camera.updateProjectionMatrix();
   leverGrab=null;cameraMode = next;syncYokes();
   document.querySelectorAll('[data-camera]').forEach(button => {
     button.classList.toggle('active', button.dataset.camera === cameraMode);
@@ -901,7 +901,7 @@ function frame(now) {
       const pos = aircraftGroup.position.clone().add(new THREE.Vector3(-.212, -.456, -1.765).applyEuler(aircraftGroup.rotation));
       camera.position.copy(pos);
       // Look slightly down so the instrument panel sits in the lower middle of the view
-      camera.quaternion.copy(aircraftGroup.quaternion);camera.rotateX(-.39);
+      camera.quaternion.copy(aircraftGroup.quaternion);camera.rotateX(-.32);
     } else {
       const horizontalRadius = orbitRadius * Math.cos(orbitPitch);
       camera.position.set(
