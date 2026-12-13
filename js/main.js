@@ -1,3 +1,4 @@
+import {parkFleet,rooms,floorPlan} from './facility.js';
 import {tablet} from './efb.js';
 import {accessControls,labels} from './access.js';
 import {Career,dollars,reward} from './career.js';
@@ -50,7 +51,7 @@ function refreshAccount(){
   const due=career.due(asm);
   $('deskBtn').textContent='Parts desk'+(due.length?' · '+due.length+' due':'');
 }
-function nearDesk(){return Math.hypot(camera.position.x+14,camera.position.z-5)<2.6}
+function nearDesk(){return Math.hypot(camera.position.x+14,camera.position.z-5)<2.6||Math.hypot(camera.position.x-9,camera.position.z+19.7)<1.9}
 function useComputer(){
   if(mode!=='walk')return;
   if(lock.isLocked)lock.unlock();
@@ -86,6 +87,12 @@ scene.add(camera); // held parts are children of the camera, so it must be in th
 const lock = new PointerLockControls(camera, renderer.domElement);
 camera.lookAt(0, 1.2, 0);
 
+let planVisible=false;
+floorPlan($('roomPlan'));
+function togglePlan(on){
+  planVisible=on;$('floorMap').classList.toggle('hidden',!on);
+}
+function nearEngineShop(){return Math.hypot(camera.position.x-18,camera.position.z+23)<2.45}
 const hangar = buildHangar();
 scene.add(hangar.root);
 // Collision for the visible hangar objects only (benches, racks, chests). The aircraft has none.
@@ -155,6 +162,7 @@ for (const part of aircraft.parts) {
 }
 
 // Dollies for heavy parts. Each one is parked at home until it carries a part.
+parkFleet(hangar.root,models,aircraft.parts);
 const access=accessControls(models.get('fuselage'));
 let accessShown=false;
 function showAccess(visible){
@@ -420,13 +428,23 @@ function updateHint() {
     socketMarker.material.color.setHex(remaining.length?0xff8068:dist<=3.8?0x49f8bd:0xffd34d);
   } else {
     const a = aimedPart();
-    if (!a) text = 'Click to look around  ·  WASD move  ·  E pick up  ·  Esc release';
+    if (!a) text = 'WASD move · Shift walk faster · K floor plan · E pick up · Esc release';
     else if(accessHint(a))text=accessHint(a);
     else if(a.id==='engine'&&asm.has('engine')&&['upper','lower'].some(k=>access.parts[k].removed||access.parts[k].open))
       text='Engine · E to inspect maintenance and prices';
     else if (asm.has(a.id)) text = `${partById.get(a.id).name} (installed). Press X to take it off.`;
     else text = `${partById.get(a.id).name}. Press E to pick it up.`;
   }
+  const {x,z}=camera.position;
+  const room=z<-18&&Math.abs(x)<36?rooms[Math.floor((x+36)/12)]:null;
+  const title='OO-GAQ   /   '+(room||'Hangar 01');
+  if($('modeTitle').textContent!==title)$('modeTitle').textContent=title;
+  if(planVisible){
+    const f=camera.getWorldDirection(new THREE.Vector3());
+    $('youAreHere').setAttribute('transform','translate('+x+' '+z+') rotate('+THREE.MathUtils.radToDeg(Math.atan2(f.x,-f.z))+')');
+  }
+  if(!held&&room&&!aimedPart())text=room+' · Exit toward the main bays';
+  if(!held&&nearEngineShop())text='Engine shop · E to inspect engine prices';
   if(!held&&nearDesk())text='Parts computer · E to open';
   $('hint').textContent = text;
 }
@@ -468,7 +486,7 @@ function moveWalk(dt) {
   const move = new THREE.Vector3()
     .addScaledVector(fwd, -fz)
     .addScaledVector(right, fx)
-    .normalize().multiplyScalar(WALK_SPEED * (crouched ? .5 : 1) * (heldDolly ? 0.45 : 1) * dt);
+    .normalize().multiplyScalar(WALK_SPEED * (crouched ? .5 : mode==='walk'&&keys.has('shift')&&!held ? 2 : 1) * (heldDolly ? 0.45 : 1) * dt);
 
   const nx = camera.position.x + move.x;
   const nz = camera.position.z + move.z;
@@ -545,7 +563,7 @@ function setMode(m) {
   $('efbToggle').classList.toggle('hidden',m!=='fly');
   if(m!=='fly'){endJob();efb.reset()}
   document.body.classList.remove('clean');
-  mode = m;
+  togglePlan(false);mode = m;
   showAccess(false);
   crouched=false;
   keys.clear();leverGrab=null;
@@ -578,7 +596,7 @@ function setMode(m) {
       pivot.position.z=pivot.rotation.z=0;
     }
     seenWarnings = new Set();
-    $('modeTitle').textContent = 'Skyhawk Field   /   Workshop';
+    $('modeTitle').textContent = 'OO-GAQ   /   Hangar 01';
     $('toWalk').classList.add('active');
     $('toFly').classList.remove('active');
     $('flyPanel').classList.add('hidden');
@@ -982,9 +1000,13 @@ window.addEventListener('keydown', e => {
   }
   if(k==='p')$('togglePanels').click();
   if (mode === 'walk') {
+    if(k==='k')togglePlan(!planVisible);
     if (k === 'c') crouched=!crouched;
     if (k === 'e') {
       if(!held&&nearDesk())useComputer();
+      else if(!held&&nearEngineShop()){
+        useComputer();$('partSearch').value='engine';$('partSearch').oninput();
+      }
       else if(!held&&aimedPart()?.id==='engine'&&['upper','lower'].some(k=>access.parts[k].removed||access.parts[k].open)){
         showAccess(true);$('engineWork').click();
       }else interactE();
@@ -1252,7 +1274,7 @@ for(const [w,d,z] of [[4,11,-.5],[14,4,-1.7]]){
   const shade=new THREE.Mesh(new THREE.PlaneGeometry(w,d),shadowMat);shade.position.set(-.4,.01,z);shade.rotation.x=-Math.PI/2;showcase.add(shade);
 }
 function openMenu(open) {
-  keys.clear();
+  keys.clear();togglePlan(false);
   document.body.classList.toggle('home',open);
   $('menu').classList.toggle('hidden', !open);
   if (open && lock.isLocked) lock.unlock();

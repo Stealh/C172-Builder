@@ -223,7 +223,11 @@
 <link rel="stylesheet" href="js/skyhawk.css"></head>
 <body class="home">
   <div id="view"></div>
-  <aside id="tablet" class="hidden" aria-label="Electronic flight bag">
+  <aside id="floorMap" class="hidden"><strong>HANGAR 01  /  FLOOR PLAN</strong><span> K · Close</span>
+    <svg viewBox="-38 -27 76 54" aria-label="Hangar map"><g id="roomPlan"></g><path id="youAreHere" fill="#ffbf50" d="M0 -1.7L1.1 1.15 0 .72 -1.1 1.15Z"/></svg>
+    <small>Gold arrow · Your position</small>
+  </aside>
+  <aside id="tablet"  class="hidden" aria-label="Electronic flight bag">
     <header><strong>SKYHAWK / EFB</strong><button id="efbClose">Close · M</button></header>
     <div id="flightData"></div>
     <section>
