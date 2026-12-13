@@ -716,7 +716,7 @@ function frame(now) {
       camera.position.lerp(target, 0.1);
       camera.lookAt(aircraftGroup.position);
     } else if (cameraMode === 'cockpit') {
-      const pos = aircraftGroup.position.clone().add(new THREE.Vector3(0, -0.28, -2.35).applyEuler(aircraftGroup.rotation));
+      const pos = aircraftGroup.position.clone().add(new THREE.Vector3(-0.24, -0.28, -1.85).applyEuler(aircraftGroup.rotation));
       camera.position.copy(pos);
       camera.lookAt(pos.clone().add(fwd));
     } else {
