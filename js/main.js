@@ -449,16 +449,8 @@ renderer.domElement.addEventListener('click', () => {
   for (const hit of hits) {
     let node = hit.object;
     while (node && node !== consoleModel && !['throttleLever', 'mixtureLever', 'flapLever'].includes(node.name)) node = node.parent;
-    if (node?.name === 'throttleLever') {
-      throttleSetting = Math.min(1, throttleSetting + 0.1);
-      log(`Throttle set to ${Math.round(throttleSetting * 100)}%.`);
-      return;
-    }
-    if (node?.name === 'mixtureLever') {
-      mixtureSetting = mixtureSetting > 0 ? 0 : 1;
-      log(`Mixture ${mixtureSetting > 0 ? 'FULL RICH' : 'IDLE CUTOFF'}.`);
-      return;
-    }
+    // Throttle and mixture are push/pull levers, handled by mousedown/mousemove.
+    if (node?.name === 'throttleLever' || node?.name === 'mixtureLever') return;
     if (node?.name === 'flapLever') {
       flapsDown = !flapsDown;
       engineAudio.playOneShot(flapsDown ? 'flapsDown' : 'flapsUp');
@@ -467,8 +459,36 @@ renderer.domElement.addEventListener('click', () => {
     }
   }
 });
+// Push/pull grab for the throttle and mixture levers (cockpit view, pointer locked).
+let leverGrab = null; // 'throttle' | 'mixture' | null
+renderer.domElement.addEventListener('mousedown', () => {
+  if (mode !== 'fly' || document.pointerLockElement !== renderer.domElement || cameraMode !== 'cockpit') return;
+  ray.setFromCamera(centre, camera);
+  const consoleModel = models.get('throttle_console');
+  if (!consoleModel) return;
+  const hits = ray.intersectObject(consoleModel, true);
+  for (const hit of hits) {
+    let node = hit.object;
+    while (node && node !== consoleModel && !['throttleLever', 'mixtureLever'].includes(node.name)) node = node.parent;
+    if (node?.name === 'throttleLever') { leverGrab = 'throttle'; return; }
+    if (node?.name === 'mixtureLever') { leverGrab = 'mixture'; return; }
+  }
+});
+document.addEventListener('mouseup', () => {
+  if (!leverGrab) return;
+  if (leverGrab === 'throttle') log(`Throttle set to ${Math.round(throttleSetting * 100)}%.`);
+  else log(`Mixture ${Math.round(mixtureSetting * 100)}%.`);
+  leverGrab = null;
+});
 document.addEventListener('mousemove', e => {
   if (mode !== 'fly' || document.pointerLockElement !== renderer.domElement) return;
+  if (leverGrab) {
+    // Mouse up pushes the lever forward (more throttle / richer mixture).
+    const delta = -e.movementY * 0.004;
+    if (leverGrab === 'throttle') throttleSetting = THREE.MathUtils.clamp(throttleSetting + delta, 0, 1);
+    else mixtureSetting = THREE.MathUtils.clamp(mixtureSetting + delta, 0, 1);
+    return;
+  }
   if (cameraMode === 'orbit') {
     orbitYaw -= e.movementX * 0.004;
     orbitPitch = THREE.MathUtils.clamp(orbitPitch - e.movementY * 0.004, -1.35, 1.35);
@@ -698,6 +718,8 @@ function frame(now) {
     }
     const throttleLever = models.get('throttle_console')?.getObjectByName('throttleLever');
     if (throttleLever) throttleLever.rotation.x = -0.15 - throttleSetting * 0.75;
+    const mixtureLever = models.get('throttle_console')?.getObjectByName('mixtureLever');
+    if (mixtureLever) mixtureLever.rotation.x = -0.15 - mixtureSetting * 0.75;
     const flapLever = models.get('throttle_console')?.getObjectByName('flapLever');
     if (flapLever) flapLever.rotation.x = flapsDown ? -0.48 : 0.12;
     const pedals = models.get('rudder_pedals');
