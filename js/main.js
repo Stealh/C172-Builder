@@ -1,3 +1,4 @@
+import {positionKnobs} from './cockpit.js';
 import {actuate} from './airframe.js';
 // main.js
 // Scene setup, first-person hangar controls, picking up and installing parts,
@@ -397,6 +398,7 @@ let seenWarnings = new Set();
 let hideYokes=false;
 function syncYokes(){
   const inside=mode==='fly'&&cameraMode==='cockpit';
+  if(inside)camera.layers.enable(1);else camera.layers.disable(1);
   models.get('control_yoke').visible=!(inside&&hideYokes);
   $('yokeView').classList.toggle('hidden',!inside);
   $('yokeView').textContent=hideYokes?'Show yokes':'Hide yokes';
@@ -405,7 +407,7 @@ $('yokeView').onclick=()=>{hideYokes=!hideYokes;syncYokes()};
 function setCameraMode(next) {
   look.yaw=look.pitch=0;
   camera.fov=next==='cockpit'?74:65;camera.updateProjectionMatrix();
-  cameraMode = next;syncYokes();
+  leverGrab=null;cameraMode = next;syncYokes();
   document.querySelectorAll('[data-camera]').forEach(button => {
     button.classList.toggle('active', button.dataset.camera === cameraMode);
   });
@@ -444,6 +446,13 @@ function setMode(m) {
     camera.position.set(0, EYE_HEIGHT, 9);
     camera.lookAt(0, 1.2, 0);
     flight.reset();
+    updateInstruments(models.get('cockpit_panel'),flight.snapshot(),{});
+    throttleSetting=0;mixtureSetting=1;
+    positionKnobs(models.get('throttle_console'),0,1);
+    for(const name of ['yokePivot','yokePivotCopilot']){
+      const pivot=models.get('control_yoke').getObjectByName(name);
+      pivot.position.z=pivot.rotation.z=0;
+    }
     seenWarnings = new Set();
     $('modeTitle').textContent = 'Skyhawk Field   /   Workshop';
     $('toWalk').classList.add('active');
@@ -494,44 +503,30 @@ $('toFly').onclick = () => {
 // In the hangar the mouse look is handled by PointerLockControls. In flight, the mouse moves a free view
 // offset that is applied on top of the chase, cockpit or orbit camera.
 const look = { yaw: 0, pitch: 0 };
-renderer.domElement.addEventListener('click', () => {
-  if (mode === 'walk' && !lock.isLocked) { lock.lock(); return; }
-  if (mode !== 'fly') return;
-  if (document.pointerLockElement !== renderer.domElement) { renderer.domElement.requestPointerLock(); return; }
-  if (cameraMode !== 'cockpit') return;
-
-  // Click the installed console levers while looking at them in cockpit view.
-  ray.far=3;ray.setFromCamera(centre, camera);
-  const consoleModel = models.get('throttle_console');
-  if (!consoleModel) return;
-  const hits = ray.intersectObject(consoleModel, true);
-  for (const hit of hits) {
-    let node = hit.object;
-    while (node && node !== consoleModel && !['throttleLever', 'mixtureLever', 'flapLever'].includes(node.name)) node = node.parent;
-    // Throttle and mixture are push/pull levers, handled by mousedown/mousemove.
-    if (node?.name === 'throttleLever' || node?.name === 'mixtureLever') return;
-    if (node?.name === 'flapLever') {
-      flapsDown = !flapsDown;
-      engineAudio.playOneShot(flapsDown ? 'flapsDown' : 'flapsUp');
-      log(`Flaps ${flapsDown ? 'down' : 'up'}.`);
-      return;
-    }
-  }
+let leverGrab=null,usedControl=false;
+document.addEventListener('pointerlockchange',()=>{leverGrab=null;});
+renderer.domElement.addEventListener('mousedown',e=>{
+  usedControl=false;
+  if(e.button!==0||mode!=='fly'||cameraMode!=='cockpit')return;
+  const consoleModel=models.get('throttle_console');
+  if(!asm.installed.has('throttle_console'))return;
+  const rect=renderer.domElement.getBoundingClientRect();
+  const point=document.pointerLockElement===renderer.domElement?centre:
+    new THREE.Vector2((e.clientX-rect.left)*2/rect.width-1,1-(e.clientY-rect.top)*2/rect.height);
+  ray.far=3;ray.setFromCamera(point,camera);
+  let node=ray.intersectObject(consoleModel,true)[0]?.object;
+  while(node&&node!==consoleModel&&!['throttleLever','mixtureLever','flapLever'].includes(node.name))node=node.parent;
+  if(!node||node===consoleModel)return;
+  usedControl=true;
+  if(node.name==='flapLever'){
+    flapsDown=!flapsDown;
+    engineAudio.playOneShot(flapsDown?'flapsDown':'flapsUp');
+  }else leverGrab=node.name==='throttleLever'?'throttle':'mixture';
 });
-// Push/pull grab for the throttle and mixture levers (cockpit view, pointer locked).
-let leverGrab = null; // 'throttle' | 'mixture' | null
-renderer.domElement.addEventListener('mousedown', () => {
-  if (mode !== 'fly' || document.pointerLockElement !== renderer.domElement || cameraMode !== 'cockpit') return;
-  ray.far=3;ray.setFromCamera(centre, camera);
-  const consoleModel = models.get('throttle_console');
-  if (!consoleModel) return;
-  const hits = ray.intersectObject(consoleModel, true);
-  for (const hit of hits) {
-    let node = hit.object;
-    while (node && node !== consoleModel && !['throttleLever', 'mixtureLever'].includes(node.name)) node = node.parent;
-    if (node?.name === 'throttleLever') { leverGrab = 'throttle'; return; }
-    if (node?.name === 'mixtureLever') { leverGrab = 'mixture'; return; }
-  }
+renderer.domElement.addEventListener('click',()=>{
+  if(usedControl){usedControl=false;return;}
+  if(mode==='walk'&&!lock.isLocked)lock.lock();
+  else if(mode==='fly'&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();
 });
 document.addEventListener('mouseup', () => {
   if (!leverGrab) return;
@@ -540,7 +535,7 @@ document.addEventListener('mouseup', () => {
   leverGrab = null;
 });
 document.addEventListener('mousemove', e => {
-  if (mode !== 'fly' || document.pointerLockElement !== renderer.domElement) return;
+  if (mode !== 'fly' || (!leverGrab && document.pointerLockElement !== renderer.domElement)) return;
   if (leverGrab) {
     // Mouse up pushes the lever forward (more throttle / richer mixture).
     const delta = -e.movementY * 0.004;
@@ -722,6 +717,7 @@ $('copilot').onchange = e => { asm.occupied.copilot = e.target.checked; renderWB
 
 // ---------- Engine buttons ----------
 $('startEngine').onclick = () => {
+  if(mixtureSetting<.02)return log('Push the red mixture knob in before starting.');
   const r = flight.startEngine();
   if(r.ok)engineAudio.start();
   log(r.message, r.ok ? 'good' : 'bad');
@@ -841,6 +837,9 @@ function frame(now) {
     const groundFt = world.heightAt(flight.px, flight.pz) / FT_M;
     const flightControls = readFlightControls();
     flight.windKt=Number($('wind').value);world.setWind(flight.windKt,flight.elapsed);
+    if(mixtureSetting<.02&&flight.engineRunning){
+      flight.stopEngine();engineAudio.stop();log('Mixture at idle cutoff.');
+    }
     const snap = flight.update(dt, { ...flightControls, throttle: throttleSetting * mixtureSetting }, flapsDown, groundFt);
     if(!snap.crashed&&world.hits(snap.px,snap.msl*FT_M,snap.pz)){
       flight.crashed=snap.crashed=true;flight.stopEngine();snap.engineRunning=false;engineAudio.stop();
@@ -874,15 +873,11 @@ function frame(now) {
     for (const pivotName of ['yokePivot', 'yokePivotCopilot']) {
       const yokePivot = yokeModel?.getObjectByName(pivotName);
       if (yokePivot) {
-        yokePivot.rotation.x = -flightControls.pitch * 0.22;
-        yokePivot.rotation.z = -flightControls.roll * 0.34;
+        yokePivot.position.z = flightControls.pitch * .032;
+        yokePivot.rotation.z = -flightControls.roll * .45;
       }
     }
-    const throttleLever = models.get('throttle_console')?.getObjectByName('throttleLever');
-    // Push-pull: the lever slides in its slot. Full forward is -0.06, idle is +0.06 (metres along z).
-    if (throttleLever) throttleLever.position.z = -0.06 + (1 - throttleSetting) * 0.12;
-    const mixtureLever = models.get('throttle_console')?.getObjectByName('mixtureLever');
-    if (mixtureLever) mixtureLever.position.z = -0.06 + (1 - mixtureSetting) * 0.12;
+    positionKnobs(models.get('throttle_console'),throttleSetting,mixtureSetting);
     const flapLever = models.get('throttle_console')?.getObjectByName('flapLever');
     if (flapLever) flapLever.rotation.x = flapsDown ? -0.48 : 0.12;
     const pedals = models.get('rudder_pedals');
@@ -906,7 +901,7 @@ function frame(now) {
       const pos = aircraftGroup.position.clone().add(new THREE.Vector3(-.212, -.456, -1.765).applyEuler(aircraftGroup.rotation));
       camera.position.copy(pos);
       // Look slightly down so the instrument panel sits in the lower middle of the view
-      camera.quaternion.copy(aircraftGroup.quaternion);camera.rotateX(-.337);
+      camera.quaternion.copy(aircraftGroup.quaternion);camera.rotateX(-.39);
     } else {
       const horizontalRadius = orbitRadius * Math.cos(orbitPitch);
       camera.position.set(
@@ -1063,3 +1058,4 @@ openMenu(true);
 $('quickFlight').textContent='Quick flight';$('quickFlight').disabled=false;$('menuNew').disabled=false;
 log('Welcome to the hangar. Parts are on the racks and the floor. Walk up, look at one, press E.');
 requestAnimationFrame(frame);
+

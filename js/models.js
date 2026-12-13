@@ -5,7 +5,7 @@ import { readSkyhawk,detailedPart } from './airframe.js';
 // Units are metres. The nose points toward -z, the tail toward +z, the right wing is +x.
 
 import * as THREE from 'three';
-import { buildDials } from './instruments.js';
+import {panel,yokes,engineControls} from './cockpit.js';
 
 const PAINT = 0xf3f3ef;
 const BLUE = 0x1f4e8c;
@@ -138,7 +138,7 @@ function xp(name,mat){
 }
 // Cabin trim is part of the shell. The glare shield stays with the removable panel.
 function cabinTrim(root){
-  const lining=std(0x474648,.91,0), edge=std(0x292d30,.85,0), trim=std(0x777470,.81,.04);
+  const lining=std(0xa18b72,.91,0), edge=std(0x292d30,.85,0), trim=std(0x777470,.81,.04);
   const surface=(points,mat)=>{
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));
@@ -146,7 +146,7 @@ function cabinTrim(root){
     root.add(mesh(g,mat));
   };
   for(const d of [-1,1]){
-    const x=d*.53;
+    const x=d*.495;
     for(const z of [-2.71,-2.21,-1.71,-1.21]){
       surface([[x,-.806,z],[x,-.806,z+.5],[d*.465,-1.525,z+.5],[d*.465,-1.525,z]],lining);
     }
@@ -161,26 +161,7 @@ function cabinTrim(root){
       new THREE.MeshPhongMaterial({transparent:true,opacity:.13,depthWrite:false,color:0xbbd8e6}));
     root.add(rod([d*.524,-.836,-2.68],[x,-.836,-2.23],.016,edge));
   }
-  root.add(box(.995,.035,1.91,lining,0,-.268,-1.36),box(.985,.042,.055,edge,0,-.288,-2.295),box(.93,.46,.046,edge,0,-1.28,-2.673));
-}
-
-function panelTrim(panel){
-  const rubber=std(0x191d21,.91,.01),metal=std(0x343b40,.63,.17);
-  // A continuous tapered shroud runs from the gauge surround to the cowl.
-  const g=new THREE.BufferGeometry(),pts=[],idx=[];
-  const profile=[[.10,.269,.485],[.065,.299,.486],[-.086,.29,.487],[-.24,.217,.459],[-.39,.11,.41]];
-  for(const [z,y,w] of profile){
-    const row=pts.length/3;
-    for(const [x,h] of [[-w-.018,-.115],[-w-.018,y-.071],[-w+.025,y-.018],[-w+.086,y],[w-.086,y],[w-.025,y-.018],[w+.018,y-.071],[w+.018,-.115]])
-      pts.push(x,h,z);
-    if(row)for(let k=row;k<row+7;k++)idx.push(k-8,k,k+1,k-8,k+1,k-7);
-  }
-  g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));g.setIndex(idx);g.computeVertexNormals();
-  rubber.side=THREE.DoubleSide;
-  panel.add(mesh(g,rubber),box(.94,.028,.08,rubber,0,.276,.076),
-    box(.966,.125,.11,metal,0,-.303,.02),box(.944,.013,.022,rubber,0,-.365,.08));
-  for(const x of [-.445,-.34,.34,.445])
-    panel.add(cyl(.007,.007,.008,std(0x9ca4a6,.5,.5),x,-.302,.078,'z',10));
+  root.add(box(.88,.025,1.02,lining,0,-.295,-1.78),box(.88,.04,1.85,edge,0,-1.49,-1.73),box(.985,.042,.055,edge,0,-.288,-2.295),box(.93,.46,.046,edge,0,-1.28,-2.74));
 }
 
 const BUILDERS = {
@@ -258,7 +239,10 @@ const BUILDERS = {
     cyl(0.05, 0.05, 0.08, std(RED), 0, 0.08, 0, 'y'),
   ),
 
-  fuel_lines: () => group(...[-1,1].flatMap(d=>[rod([d*2.25,.17,-.25],[d*.44,.17,-.25],.014,std(STEEL)),rod([d*.44,.17,-.25],[0,-.62,.15],.012,std(DARK))]),rod([0,-.62,.15],[0,-.82,-1.7],.014,std(DARK))),
+  fuel_lines: () => group(...[-1,1].flatMap(d=>{
+    const route=[[d*2.25,.17,-.25],[d*.49,.17,-.25],[d*.47,.15,.19],[d*.44,-.84,.19],[0,-.86,-.49]];
+    return route.slice(1).map((b,i)=>rod(route[i],b,.007,std(DARK)));
+  }),rod([0,-.86,-.49],[0,-.86,-1.7],.007,std(DARK))),
 
   battery: () => group(
     box(0.42, 0.3, 0.5, std(0x2a2a2a, 0.7)),
@@ -267,94 +251,16 @@ const BUILDERS = {
     cyl(0.03, 0.03, 0.08, std(BLACK), 0.1, 0.22, 0, 'y'),
   ),
 
-  cockpit_panel: () => {
-    // Compact rounded instrument binnacle with softened edges.
-    const shape = new THREE.Shape();
-    const w = 1.00, h = 0.50, r = 0.11;
-    shape.moveTo(-w / 2 + r, -h / 2);
-    shape.lineTo(w / 2 - r, -h / 2);
-    shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
-    shape.lineTo(w / 2, h / 2 - r);
-    shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
-    shape.lineTo(-w / 2 + r, h / 2);
-    shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r);
-    shape.lineTo(-w / 2, -h / 2 + r);
-    shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
-    const panelGeo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.13, bevelEnabled: true, bevelSegments: 3,
-      steps: 1, bevelSize: 0.025, bevelThickness: 0.02,
-    });
-    panelGeo.translate(0, 0, -0.065);
-    const panel = group(new THREE.Mesh(panelGeo, std(0x34383d, 0.72, 0.32)));
-    panel.name = 'cockpitPanel';
-    // The full-size panel shares the aircraft frame.
-    panelTrim(panel);
-    buildDials(panel);
-    return panel;
-  },
-  control_yoke: () => {
-    const root = group();
-    const columnMat = std(0x626970, 0.42, 0.68);
-    const yokeMat = std(0x202326, 0.5, 0.18);
-    const buildYoke = (x, pivotName) => {
-      const assembly = group();
-      // Individual control column and panel mounting socket for each seat.
-      assembly.add(rod([x, 0.08, -0.34], [x, 0.10, -0.27], 0.028, std(0x34383d, 0.65, 0.25)));
-      assembly.add(cyl(0.042, 0.042, 0.035, std(0x181b1e, 0.55, 0.35), x, 0.095, -0.27, 'z', 20));
-      assembly.add(rod([x, 0.085, -0.25], [x, 0.035, -0.035], 0.027, columnMat));
-      assembly.add(rod([x, 0.035, -0.035], [x, -0.035, 0.025], 0.032, columnMat));
-      const pivot = group(); pivot.name = pivotName;
-      // Open Cessna control yoke with swept arms, upright handgrips and a centre hub.
-      const path = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.25, 0.10, 0), new THREE.Vector3(-0.23, 0.015, 0),
-        new THREE.Vector3(-0.16, -0.015, 0), new THREE.Vector3(0, -0.025, 0),
-        new THREE.Vector3(0.16, -0.015, 0), new THREE.Vector3(0.23, 0.015, 0),
-        new THREE.Vector3(0.25, 0.10, 0),
-      ]);
-      pivot.add(new THREE.Mesh(new THREE.TubeGeometry(path, 32, 0.024, 10, false), yokeMat));
-      pivot.add(rod([-0.25, 0.10, 0], [-0.29, 0.18, 0.015], 0.027, yokeMat));
-      pivot.add(rod([0.25, 0.10, 0], [0.29, 0.18, 0.015], 0.027, yokeMat));
-      pivot.add(rod([-0.29, 0.18, 0.015], [-0.29, 0.27, 0.015], 0.032, std(0x17191b, 0.88, 0.02)));
-      pivot.add(rod([0.29, 0.18, 0.015], [0.29, 0.27, 0.015], 0.032, std(0x17191b, 0.88, 0.02)));
-      pivot.add(box(0.105, 0.075, 0.055, std(0x343a40, 0.5, 0.5), 0, -0.005, -0.006));
-      pivot.add(box(0.055, 0.035, 0.035, std(0xb7bdc3, 0.35, 0.7), 0, -0.005, 0.026));
-      pivot.position.set(x, -0.015, 0.025);
-      pivot.scale.setScalar(0.54);
-      assembly.add(pivot);
-      return assembly;
-    };
-    root.add(buildYoke(-0.25, 'yokePivot'));
-    root.add(buildYoke(0.25, 'yokePivotCopilot'));
-    return root;
-  },
-  throttle_console: () => {
-    // Compact centre pedestal with two C172 push-pull engine controls.
-    const root = group(box(0.22, 0.10, 0.40, std(0x25282b), 0, 0.02, 0));
-    // Each control is a vertical lever rising out of a slot in the top of the pedestal, with a knob
-    // at the top, in the gap between the altimeter and the tachometer. Push-pull slides the lever
-    // along the slot (z): forward = more throttle or richer mixture. Main sets control.position.z.
-    const makeControl = (name, x, colour) => {
-      root.add(box(0.030, 0.012, 0.16, std(0x111315), x, 0.075, 0)); // fixed slot plate in the box top
-      const control = group(); control.name = name;
-      control.add(rod([0, 0, 0], [0, 0.074, 0], 0.007, std(0xb8bec4, 0.35, 0.75)));
-      control.add(cyl(0.022, 0.022, 0.04, std(colour), 0, 0.084, 0, 'y', 16));
-      control.position.set(x, 0.075, 0);
-      root.add(control);
-    };
-    makeControl('throttleLever', -0.05, 0x202326);
-    makeControl('mixtureLever', 0.05, 0xc43b31);
-    root.add(box(.205,.18,.32,std(0x242729),0,-.105,0));
-    const flap=group(rod([0,0,0],[0,.09,0],.006,std(STEEL)),box(.054,.025,.04,std(PAINT),0,.09,0));
-    flap.position.set(.13,.04,0);flap.name='flapLever';root.add(flap);
-    return root;
-  },
+  cockpit_panel: panel,
+  control_yoke: yokes,
+  throttle_console: engineControls,
   rudder_pedals: () => {
     const root = group(); root.add(rod([-0.25, 0.02, 0.05], [0.25, 0.02, 0.05], 0.018, std(0x777d83, 0.4, 0.7)));
     for (const x of [-0.2, 0.2]) { const pedal = group(box(0.16, 0.045, 0.07, std(0x555b61), x, 0.04, 0)); pedal.name = x < 0 ? 'leftPedal' : 'rightPedal'; root.add(pedal); } return root;
   },
-  static_port: () => group(cyl(0.04, 0.04, 0.02, std(METAL, 0.3, 0.8), 0, 0, 0, 'x', 12)),
+  static_port: () => group(cyl(.009,.009,.006, std(METAL, 0.3, 0.8), 0, 0, 0, 'x', 12)),
 
-  antenna: () => group(cyl(0.012, 0.012, 0.5, std(BLACK), 0, 0, 0, 'y', 8)),
+  antenna: () => group(cyl(.005,.005,.35, std(BLACK), 0, 0, 0, 'y', 8)),
 
 };
 
@@ -401,8 +307,14 @@ function fuelTank(side) {
 export function buildPartModel(part) {
   const builder = BUILDERS[part.id];
   const g = detailedPart(part,TEX) ?? (builder ? builder() : group(box(...part.size,std(part.color))));
-  if(part.id==='fuselage')cabinTrim(g);
-  const fit={engine:.75,oil_system:.65,alternator:.73,magnetos:.72,starter:.78,carburetor:.72}[part.id];
+  if(part.id==='fuselage'){
+    const interior=group();
+    cabinTrim(interior);
+    interior.name='interiorTrim';
+    interior.traverse(o=>{o.layers.set(1);o.castShadow=false;});
+    g.add(interior);
+  }
+  const fit={battery:.45,fuel_selector:.52,engine:.75,oil_system:.65,alternator:.73,magnetos:.72,starter:.78,carburetor:.72}[part.id];
   if(fit)for(const child of g.children){child.scale.multiplyScalar(fit);child.position.multiplyScalar(fit)}
   g.userData.partId = part.id;
   g.traverse(o => { if (o.isMesh) o.userData.partId = part.id; });

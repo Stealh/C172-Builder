@@ -1,7 +1,5 @@
-// instruments.js
-// Cockpit panel gauges, laid out after a classic light-aircraft panel: airspeed, attitude, altimeter,
-// vertical speed and turn coordinator on the top row; heading, RPM with hour meter, manifold pressure,
-// oil pressure and fuel pressure below. Scale gauges have canvas faces with colour bands and needles
+// Pilot instruments and two smaller pressure gauges share a single layout.
+// Scale gauges have canvas faces with colour bands and needles
 // driven from the flight snapshot. Attitude, turn and heading faces are redrawn each frame.
 // Units inside this file: panel units for geometry, degrees (clock angles, 0 = 12 o'clock, clockwise) for dials.
 
@@ -15,8 +13,8 @@ const FACE_R = 0.079;           // face radius in panel units
 const HOURS_KEY = 'c172-engine-hours';
 
 export const DIAL_LAYOUT = {
-  top: [[-0.4, 0.13, 'airspeed'], [-0.2, 0.13, 'attitude'], [0, 0.13, 'altitude'], [0.2, 0.13, 'verticalSpeed'], [0.4, 0.13, 'turn']],
-  bottom: [[-0.4, -0.13, 'heading'], [-0.2, -0.13, 'engine'], [0, -0.13, 'manifold'], [0.2, -0.13, 'oil'], [0.4, -0.13, 'fuel']],
+  top: [[-.327,.139,'airspeed'],[-.219,.139,'attitude'],[-.111,.139,'altitude'],[-.003,.139,'engine']],
+  bottom: [[-.327,.026,'turn'],[-.219,.026,'heading'],[-.111,.026,'verticalSpeed'],[-.003,.026,'manifold'],[-.421,.104,'oil'],[-.421,.014,'fuel']],
 };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -232,7 +230,9 @@ function paintVsiFace(ctx) {
 // One dial: housing, bezel, face texture and an optional set of needle pivots.
 function makeDial(panel, x, y, name) {
   const g = new THREE.Group();
-  g.position.set(x, y, 0.078);
+  g.position.set(x,y,.076);
+  g.name='dial_'+name;
+  g.scale.setScalar(x < -.39 ? .355 : .495);
   const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.092, 0.018, 28),
     new THREE.MeshStandardMaterial({ color: 0x101820, roughness: 0.38, metalness: 0.35 }));
   housing.rotation.x = Math.PI / 2;
@@ -274,13 +274,14 @@ export function buildDials(panel) {
   // Engine hours are kept between sessions in browser storage
   let hours = 0;
   try { hours = Number(localStorage.getItem(HOURS_KEY)) || 0; } catch (_) { hours = 0; }
-  const place = (x, y, name) => makeDial(panel, x, y, name);
+  const layout=[...DIAL_LAYOUT.top,...DIAL_LAYOUT.bottom];
+  const place = name => makeDial(panel,...layout.find(d=>d[2]===name));
 
   // Scale gauges
-  for (const [x, y, name] of [...DIAL_LAYOUT.top, ...DIAL_LAYOUT.bottom]) {
+  for (const [,,name] of layout) {
     if (name === 'altitude' || name === 'verticalSpeed' || name === 'attitude' || name === 'turn' || name === 'heading') continue;
     const spec = SPECS[name === 'engine' ? 'engine' : name === 'manifold' ? 'manifold' : name === 'oil' ? 'oil' : name === 'fuel' ? 'fuel' : name];
-    const d = place(x, y, name);
+    const d = place(name);
     const extra = spec.counter ? ctx => paintHours(ctx, hours) : null;
     paintScale(d.ctx, spec, extra);
     d.texture.needsUpdate = true;
@@ -291,7 +292,7 @@ export function buildDials(panel) {
   }
 
   // Altimeter with three hands
-  const alt = place(0, 0.13, 'altitude');
+  const alt = place('altitude');
   paintAltitudeFace(alt.ctx);
   alt.texture.needsUpdate = true;
   addNeedle(alt, 'altitude', 0.056, 0.005, 0xf2f2f2);
@@ -300,16 +301,16 @@ export function buildDials(panel) {
   dials.altitude = alt;
 
   // Vertical speed
-  const vsi = place(0.2, 0.13, 'verticalSpeed');
+  const vsi = place('verticalSpeed');
   paintVsiFace(vsi.ctx);
   vsi.texture.needsUpdate = true;
   addNeedle(vsi, 'verticalSpeed', 0.056, 0.006, 0xf2f2f2);
   dials.verticalSpeed = vsi;
 
   // Attitude, turn coordinator and heading faces are repainted each frame
-  dials.attitude = place(-0.2, 0.13, 'attitude');
-  dials.turn = place(0.4, 0.13, 'turn');
-  dials.heading = place(-0.4, -0.13, 'heading');
+  dials.attitude = place('attitude');
+  dials.turn = place('turn');
+  dials.heading = place('heading');
 
   let shownTenths = -1;
 
@@ -357,6 +358,7 @@ export function buildDials(panel) {
     dials.heading.texture.needsUpdate = true;
   };
 
+  panel.userData.update({speed:0,msl:0,vs:0,pitch:0,roll:0,heading:0,engineRunning:false,rpm:0});
   return dials;
 }
 

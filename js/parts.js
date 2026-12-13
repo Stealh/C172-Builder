@@ -96,7 +96,7 @@ export const C172 = {
       requires: ['wing_right'], pos: [2.25, -0.46, -1.75], size: [1.2, 0.04, 0.7], color: 0xdfe3e7,
       desc: 'Holds fuel in the right wing.' },
     { id: 'fuel_selector', name: 'Fuel selector valve', cat: 'Fuel', weight: 2, arm: 75,
-      requires: ['fuel_tank_left', 'fuel_tank_right'], pos: [0, -1.22, -1.35], size: [0.2, 0.2, 0.2], color: 0xcc3333,
+      requires: ['fuel_tank_left', 'fuel_tank_right'], pos: [0,-1.425,-1.99], size: [0.2, 0.2, 0.2], color: 0xcc3333,
       desc: 'Chooses which tank feeds the engine. Set to OFF and nothing flows.' },
     { id: 'fuel_lines', name: 'Fuel lines and strainer', cat: 'Fuel', weight: 3, arm: 75,
       requires: ['fuel_selector', 'carburetor'], pos: [0, -0.6, -1.5], size: [0.06, 0.06, 3.5], color: 0x222222,
@@ -104,7 +104,7 @@ export const C172 = {
 
     // ---------- Electrical ----------
     { id: 'battery', name: 'Battery', cat: 'Electrical', weight: 25, arm: 60,
-      requires: ['fuselage'], pos: [0, -1.23, -0.8], size: [0.4, 0.3, 0.5], color: 0x333399,
+      requires: ['fuselage'], pos: [.23,-1.20,-2.959], size: [0.4, 0.3, 0.5], color: 0x333399,
       desc: 'Provides power to start the engine and run avionics.' },
 
     // ---------- Cockpit ----------
@@ -112,11 +112,11 @@ export const C172 = {
       requires: ['fuselage'], pos: [0, -0.92, -2.72], size: [1.5, 0.58, 0.14], color: 0x34383d,
       desc: 'Main instrument panel with live airspeed, altitude, vertical speed and heading gauges.' },
     { id: 'control_yoke', name: 'Control yoke and column', cat: 'Cockpit', weight: 8, arm: 34,
-      requires: ['cockpit_panel'], pos: [0, -1.313, -2.38], size: [0.55, 0.55, 0.35], color: 0x202326,
+      requires: ['cockpit_panel'], pos: [0,-1.021,-2.465], size: [0.55, 0.55, 0.35], color: 0x202326,
       desc: 'Moves with pitch and roll inputs while flying.' },
     { id: 'throttle_console', name: 'Throttle and flap console', cat: 'Cockpit', weight: 6, arm: 38,
-      requires: ['cockpit_panel'], pos: [0, -1.282, -2.45], size: [0.22, 0.12, 0.40], color: 0x25282b,
-      desc: 'Throttle and flap levers move with the flight controls.' },
+      requires: ['cockpit_panel'], pos: [0,-1.165,-2.615], size: [0.22, 0.12, 0.40], color: 0x25282b,
+      desc: 'Push for power or richer mixture. Pull for idle or cutoff.' },
     { id: 'rudder_pedals', name: 'Rudder pedals', cat: 'Cockpit', weight: 5, arm: 42,
       requires: ['fuselage'], pos: [0, -1.435, -2.31], size: [0.72, 0.16, 0.3], color: 0x777777,
       desc: 'Pedals animate with left and right rudder input.' },
@@ -134,7 +134,7 @@ export const C172 = {
       requires: ['fuselage'], pos: [0.545, -.95, -1.2], size: [0.02, 0.08, 0.08], color: 0xcccccc,
       desc: 'Air pressure sensor for altitude.' },
     { id: 'antenna', name: 'Radio antenna', cat: 'Avionics', weight: 1, arm: 75,
-      requires: ['fuselage'], pos: [0, -.02, -.91], size: [0.04, 0.5, 0.04], color: 0x111111,
+      requires: ['fuselage'], pos: [0,-.19,-1.72], size: [0.04, 0.5, 0.04], color: 0x111111,
       desc: 'Radios need an antenna to work.' },
   ],
 };

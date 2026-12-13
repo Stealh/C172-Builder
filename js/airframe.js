@@ -96,14 +96,19 @@ export function detailedPart(part,tex){
   }
   if(part.id==='fuselage'){
     if(!surfaces.has('seat_rear')){
-      const cloth=new T.MeshStandardMaterial({color:0x9a836b,roughness:.89});
-      for(const [h,d,y,z] of [[.13,.45,-1.23,-.98],[.61,.12,-.97,-.72]]){
-        const seat=new T.Mesh(new T.BoxGeometry(.89,h,d),cloth);
-        seat.position.set(0,y,z);g.add(seat);
+      const cloth=new T.MeshStandardMaterial({color:0xad9274,roughness:.83});
+      for(const x of [-.19,.19]){
+        for(const [w,h,d,y,z] of [[.36,.108,.39,-1.265,-1.05],[.36,.425,.106,-1.032,-.88],[.22,.13,.104,-.76,-.85]]){
+          const geo=new T.SphereGeometry(1,32,20),v=geo.attributes.position;
+          const curve=n=>Math.sign(n)*Math.abs(n)**.36;
+          for(let i=0;i<v.count;i++)v.setXYZ(i,curve(v.getX(i))*w/2,curve(v.getY(i))*h/2,curve(v.getZ(i))*d/2);
+          geo.computeVertexNormals();
+          const seat=new T.Mesh(geo,cloth);
+          seat.position.set(x,y,z);g.add(seat);
+        }
       }
     }
-    const floor=new T.Mesh(new T.BoxGeometry(.94,.05,1.98),new T.MeshStandardMaterial({color:0x403931,roughness:.96}));
-    floor.position.set(0,-1.51,-1.54);g.add(floor);
+
   }
   if(part.id==='wing_left'||part.id==='wing_right'){
     const side=part.id==='wing_left'?-1:1;
