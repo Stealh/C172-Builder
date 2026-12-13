@@ -1,11 +1,11 @@
-import {credits} from './career.js';
+import {dollars} from './career.js';
 
 export function workshop(career,asm,refresh){
   const el=id=>document.getElementById(id);
   const panel=el('workshop');
   let opened=false;
   function draw(){
-    el('funds').textContent=credits(career.cash);
+    el('funds').textContent=dollars(career.cash);
     const query=el('partSearch').value.toLowerCase();
     const rows=career.parts.filter(p=>(p.name+' '+p.cat).toLowerCase().includes(query))
       .sort((a,b)=>career.items.get(a.id).life-career.items.get(b.id).life);
@@ -16,8 +16,8 @@ export function workshop(career,asm,refresh){
       return '<tr><td>'+p.name+'<small>'+p.cat+' · '+(asm.has(p.id)?'Fitted':'In storage')+'</small></td>'+
         '<td class="'+(q.due?'urgent':'')+'">'+pct+'% · '+status+'<meter min="0" max="100" value="'+pct+'"></meter></td>'+
         '<td>'+q.services+' / 3</td>'+
-        '<td><button class="btn small" data-job="service" data-part="'+p.id+'" '+(fresh||q.replace?'disabled':'')+'>'+(q.replace?'Unavailable':credits(q.service))+'</button></td>'+
-        '<td><button class="btn small" data-job="replace" data-part="'+p.id+'" '+(q.life>=99.999?'disabled':'')+'>'+credits(q.price)+'</button></td></tr>';
+        '<td><button class="btn small" data-job="service" data-part="'+p.id+'" '+(fresh||q.replace?'disabled':'')+'>'+(q.replace?'Unavailable':dollars(q.service))+'</button></td>'+
+        '<td><button class="btn small" data-job="replace" data-part="'+p.id+'" '+(q.life>=99.999?'disabled':'')+'>'+dollars(q.price)+'</button></td></tr>';
     }).join('')||'<tr><td colspan="5">No matching parts</td></tr>';
   }
   el('partSearch').oninput=draw;
@@ -31,9 +31,9 @@ export function workshop(career,asm,refresh){
       el('shopNote').textContent='Insufficient funds. Mandatory work can be charged to your account.';return;
     }
     const job=replace?'Replace':'Service';
-    if(!confirm(job+' '+name+' for '+credits(cost)+'? Balance after work '+credits(career.cash-cost)))return;
+    if(!confirm(job+' '+name+' for '+dollars(cost)+'? Balance after work '+dollars(career.cash-cost)))return;
     if(career.maintain(id,replace)){
-      el('shopNote').textContent=name+' · '+(replace?'Replaced':'Serviced')+' · '+credits(cost);
+      el('shopNote').textContent=name+' · '+(replace?'Replaced':'Serviced')+' · '+dollars(cost);
       draw();refresh();
     }
   };

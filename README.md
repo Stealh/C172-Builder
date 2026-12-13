@@ -53,7 +53,7 @@ Start at stand 3 at Skyhawk Field. Click to look around, move with WASD, toggle 
 
 From the hangar, press E near the computer on the left bench or open Parts desk from the top bar. Search by category or part name. Select a service or replacement price to review and confirm the charge. Replacement includes installation on fitted parts.
 
-The account starts at 7,500 game credits. Select a mission to see its reward. Finish each leg in order by slowing to 45 knots or less on the destination runway. Only the final leg pays. A crash or return to the hangar cancels the mission.
+The account starts at $7,500 in simulated US dollars. Select a mission to see its reward. Finish each leg in order by slowing to 45 knots or less on the destination runway. Only the final leg pays. A crash or return to the hangar cancels the mission.
 
 Parts wear at accelerated rates during use. Starts, high power, braking, landings and impacts add wear. At 30% condition or lower the part must be serviced before the next departure. Each service reduces maximum condition by five points. At 10% or lower, or once three services have been used, the next required work is replacement. Required work can take the balance below zero. Future earnings pay it down.
 

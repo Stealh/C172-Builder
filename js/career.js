@@ -1,11 +1,12 @@
-// Game prices in credits and accelerated wear rates per operating hour.
+// Game prices in US dollars and accelerated wear rates per operating hour.
 const prices={
   fuselage:9200,wing_left:3400,wing_right:3400,engine:6800,propeller:1900,
   cockpit_panel:3300,wheels:340,battery:280,oil_system:420,starter:570,
   gear_main:1450,gear_nose:970,fuel_tank_left:590,fuel_tank_right:590,
   alternator:630,magnetos:820,spinner:240,static_port:90,antenna:150
 };
-export const credits=n=>Math.round(n).toLocaleString('en-US')+' cr';
+const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+export const dollars=n=>usd.format(n);
 export const reward=m=>({hop:1250,valley:4100,mountain:4800,tour:8200}[m.id]||1200*m.route.length);
 export class Career {
   constructor(parts,storage){

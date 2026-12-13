@@ -1,4 +1,4 @@
-import {Career,credits,reward} from './career.js';
+import {Career,dollars,reward} from './career.js';
 import {workshop} from './workshop.js';
 import {Startup} from './startup.js';
 import {positionKnobs} from './cockpit.js';
@@ -44,7 +44,7 @@ const $ = id => document.getElementById(id);
 const career=new Career(aircraft.parts,saves);
 const desk=workshop(career,asm,refreshAccount);
 function refreshAccount(){
-  $('wallet').textContent=credits(career.cash);
+  $('wallet').textContent=dollars(career.cash);
   const due=career.due(asm);
   $('deskBtn').textContent='Parts desk'+(due.length?' · '+due.length+' due':'');
 }
@@ -850,7 +850,7 @@ const tracker = new MissionTracker(airportById);
 let manualTarget = null;
 $('navSelect').add(new Option('None', ''));
 for (const ap of AIRPORTS) $('navSelect').add(new Option(`${ap.ident} · ${ap.name}`, ap.id));
-for (const m of MISSIONS) $('missionSelect').add(new Option(`${credits(reward(m))} · ${m.name} (${m.route.length} leg${m.route.length > 1 ? 's' : ''})`, m.id));
+for (const m of MISSIONS) $('missionSelect').add(new Option(`${dollars(reward(m))} · ${m.name} (${m.route.length} leg${m.route.length > 1 ? 's' : ''})`, m.id));
 $('missionSelect').title = MISSIONS.map(m => `${m.name}: ${m.desc}`).join('\n');
 $('navSelect').onchange = e => {
   manualTarget = e.target.value ? airportById(e.target.value) : null;
@@ -1072,7 +1072,7 @@ function frame(now) {
     if(missionEvent?.type==='complete'){
       const pay=career.complete(missionEvent.mission);
       refreshAccount();
-      log('Mission complete · '+missionEvent.name+' · +'+credits(pay),'good');
+      log('Mission complete · '+missionEvent.name+' · +'+dollars(pay),'good');
     }
     const navTarget = tracker.active ? tracker.target : manualTarget;
     let navText = '';
