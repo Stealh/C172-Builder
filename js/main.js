@@ -687,7 +687,8 @@ function readFlightControls() {
   const roll = (keys.has('KeyD') || keys.has('arrowright') ? 1 : 0) - (keys.has('KeyA') || keys.has('arrowleft') ? 1 : 0);
   const yaw = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
   const trim = (keys.has('t') ? 1 : 0) - (keys.has('g') ? 1 : 0);
-  return { pitch: invertedPitch ? -pitch : pitch, roll, yaw, trim };
+  const brake = keys.has('b') ? 1 : 0;
+  return { pitch: invertedPitch ? -pitch : pitch, roll, yaw, trim, brake };
 }
 
 let throttleSetting = 0;
@@ -816,7 +817,7 @@ function frame(now) {
       `ALT ${snap.altitude.toFixed(0)} ft AGL (${snap.msl.toFixed(0)} MSL) · VS ${snap.vs.toFixed(0)} fpm<br>` +
       `HDG ${snap.heading.toFixed(0)}° · Pitch ${snap.pitch.toFixed(1)}° · Roll ${snap.roll.toFixed(1)}°<br>` +
       `Throttle ${(throttleSetting * 100).toFixed(0)}% · Fuel ${snap.fuel.toFixed(0)} lb · Flaps ${flapsDown ? 'DOWN' : 'UP'}<br>` +
-      `Engine ${snap.engineRunning ? '<span class="good">RUNNING</span>' : 'STOPPED'} · ${snap.airborne ? 'AIRBORNE' : 'ON GROUND'}<br>` +
+      `Engine ${snap.engineRunning ? '<span class="good">RUNNING</span>' : 'STOPPED'} · ${snap.airborne ? 'AIRBORNE' : 'ON GROUND'} · Brakes ${flightControls.brake ? 'ON' : 'off'}<br>` +
       `<span class="hint">Drag mouse: look 360° · H: centre view · C: change camera · Esc: release mouse</span>`;
 
     for (const w of snap.warnings) {

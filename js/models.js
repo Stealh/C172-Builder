@@ -351,6 +351,16 @@ const BUILDERS = {
 
   fuel_lines: () => group(cyl(0.025, 0.025, 3.5, std(BLACK), 0, 0, 0, 'z')),
 
+  // Wing struts: one from each side of the fuselage to the underside of the wing. Local to the part
+  // socket at [0, 0, -1.7], so aircraft z is shifted by +1.7.
+  wing_struts: () => {
+    const root = group();
+    for (const s of [-1, 1]) {
+      root.add(rod([s * 0.62, -1.0, -1.9 + 1.7], [s * 2.5, -0.36, -1.7 + 1.7], 0.022, std(0xb8bec4, 0.35, 0.75)));
+    }
+    return root;
+  },
+
   battery: () => group(
     box(0.42, 0.3, 0.5, std(0x2a2a2a, 0.7)),
     box(0.44, 0.04, 0.52, std(0x222222, 0.6), 0, 0.17, 0),
@@ -419,17 +429,16 @@ const BUILDERS = {
   },
   throttle_console: () => {
     // Compact centre pedestal with two C172 push-pull engine controls.
-    const root = group(box(0.25, 0.045, 0.30, std(0x25282b), 0, 0, 0));
+    const root = group(box(0.22, 0.10, 0.40, std(0x25282b), 0, 0.02, 0));
     const makeControl = (name, x, colour) => {
       const control = group(); control.name = name;
-      control.add(rod([0, 0, 0], [0, 0.015, 0.17], 0.012, std(0xb8bec4, 0.35, 0.75)));
-      control.add(cyl(0.035, 0.035, 0.045, std(colour), 0, 0.015, 0.19, 'z', 16));
-      control.position.set(x, 0.025, 0.12);
+      control.add(rod([0, 0, 0], [0, 0.02, 0.16], 0.008, std(0xb8bec4, 0.35, 0.75)));
+      control.add(cyl(0.024, 0.024, 0.04, std(colour), 0, 0.02, 0.17, 'z', 16));
+      control.position.set(x, 0.07, 0.10);
       root.add(control);
     };
-    makeControl('throttleLever', -0.055, 0x202326);
-    makeControl('mixtureLever', 0.055, 0xc43b31);
-    root.scale.setScalar(0.48);
+    makeControl('throttleLever', -0.05, 0x202326);
+    makeControl('mixtureLever', 0.05, 0xc43b31);
     return root;
   },
   rudder_pedals: () => {
@@ -470,7 +479,7 @@ function bladeGeometry() {
 // from the root outboard. The filler cap pokes through the top skin, as on the real aircraft.
 // side = -1 for the left wing, +1 for the right. Local x runs outboard from the tank centre.
 function fuelTank(side) {
-  const geo = new THREE.BoxGeometry(1.5, 0.06, 0.7, 12, 1, 4);
+  const geo = new THREE.BoxGeometry(1.2, 0.04, 0.7, 12, 1, 4);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const lx = p.getX(i);
@@ -479,8 +488,8 @@ function fuelTank(side) {
   }
   geo.computeVertexNormals();
   return group(
-    mesh(geo, std(0x3c6e9e, 0.4, 0.3)),
-    cyl(0.04, 0.04, 0.16, std(BLACK), side * 0.6, 0.28, 0, 'y', 12),
+    mesh(geo, std(0xdfe3e7, 0.5, 0.2)),
+    cyl(0.04, 0.04, 0.16, std(0x2a2d31, 0.6, 0.1), side * 0.5, 0.28, 0, 'y', 12),
   );
 }
 
@@ -489,11 +498,11 @@ function fuelTank(side) {
 // They stay in the checklist and the game logic, but have no mesh of their own.
 const NO_MODEL = new Set([
   // engine bay, fuel and electrical parts: covered by the X-Plane engine and cockpit models
-  'engine_mount', 'oil_system', 'carburetor', 'magnetos', 'alternator', 'starter', 'fuel_lines', 'battery', 'fuel_selector',
+  'engine_mount', 'oil_system', 'carburetor', 'magnetos', 'alternator', 'starter', 'fuel_lines', 'battery',
   // the X-Plane gear replaces the procedural wheels
   'wheels',
   // Cabin interior is part of the fuselage mesh; modular cockpit furniture is built separately.
-  'fuselage_cabin', 'wing_struts',
+  'fuselage_cabin',
 ]);
 
 export function buildPartModel(part) {

@@ -25,13 +25,14 @@ const CD_FLAPS = 0.02;
 const CL0 = 0.2;
 const CL_ALPHA = 0.0875;          // per degree
 const ALPHA_STALL = 16;           // degrees
-const FLAP_DCL = 0.8;             // lift increase with full flaps
+const FLAP_DCL = 0.35;            // lift increase with full flaps (about 4 degrees less alpha needed)
 const V_REF = 110 * KT;           // ft/s, where control authority is 1.0
 const HP = 160;                   // Lycoming O-320
 const PROP_EFF_MIN = 0.30;       // fixed-pitch prop efficiency at low speed
 const PROP_EFF_PER_KT = 0.0022;   // rises toward the design point
 const T_STATIC_MAX = 450;         // lb, static thrust at full power
 const MU_ROLL = 0.04;             // rolling resistance
+const MU_BRAKE = 0.35;            // extra friction at full wheel brakes
 const GROUND_ROT = 8 * Math.PI / 180; // rad/s of pitch from full back elevator on the ground
 const SUBSTEP = 0.01;             // s
 
@@ -223,7 +224,8 @@ export class Flight {
       this.msl = this.groundFt;
       this.altitude = 0;
       const normal = Math.max(0, weight - lift);
-      const friction = MU_ROLL * normal;
+      const brake = clamp(controls.brake ?? 0, 0, 1);
+      const friction = (MU_ROLL + brake * MU_BRAKE) * normal;
       this.gamma = 0;
       this.vs = 0;
       this.alpha = this.theta;
@@ -272,12 +274,13 @@ export class Flight {
     // damped second-order response, so the aircraft settles where lift equals weight.
     const cosG = Math.cos(this.gamma);
     const alphaEq = q > 1 ? ((weight * cosG) / (q * WING_AREA) - CL0 - flapDCL) / CL_ALPHA : ALPHA_STALL;
-    const alphaEqDeg = clamp(alphaEq, -5, ALPHA_STALL + 6);
+    // The floor is low enough that flaps-down flight can be trimmed and pitched down
+    const alphaEqDeg = clamp(alphaEq, -12, ALPHA_STALL + 6);
     const controlAuth = hasElevators ? clamp(qScale, 0.2, 1.6) : 0.2;
     const alphaCmdDeg = alphaEqDeg
       + controlAuth * (controls.pitch * ELEV_DEG + this.trim * TRIM_DEG)
       - (flapsDown && a.has('flaps') ? 1.0 : 0);
-    const thetaTarget = this.gamma + rad(clamp(alphaCmdDeg, -6, ALPHA_STALL + 8));
+    const thetaTarget = this.gamma + rad(clamp(alphaCmdDeg, -14, ALPHA_STALL + 8));
     const pitchAccel = PITCH_W2 * (thetaTarget - this.theta) - 2 * PITCH_ZETA * Math.sqrt(PITCH_W2) * this.q;
     this.q += pitchAccel * h;
     this.theta += this.q * h;
