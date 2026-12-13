@@ -89,3 +89,11 @@ body.home>:not(#menu):not(#view):not(script){display:none!important}
 #ramp button{margin-top:8px}
 .apron #left,.apron #right,.apron #bottom,.apron #togglePanels,.apron #flightAlert{display:none!important}
 @media(max-width:1050px){#modeTitle{display:none}}
+
+#accessPanel{position:fixed;z-index:24;top:64px;left:50%;transform:translateX(-50%);width:min(410px,94vw);background:#10232df5;color:#edf5fa;padding:14px;box-sizing:border-box;border:1px solid #516570;border-radius:14px;box-shadow:0 12px 32px #0006;pointer-events:auto}
+#accessPanel header,#accessPanel div,#accessPanel footer{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:8px}
+#accessPanel div .btn:first-child,#accessPanel footer button,#accessPanel #rightDoor{flex:1}
+#accessPanel button{font-size:12px;padding:8px}
+#accessPanel button:disabled{opacity:.55}
+#accessPanel small{color:#ffda90;line-height:1.45}
+@media(max-width:1210px){#modeTitle{display:none}}

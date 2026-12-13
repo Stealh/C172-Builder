@@ -58,3 +58,9 @@ The account starts at $7,500 in simulated US dollars. Select a mission to see it
 Parts wear at accelerated rates during use. Starts, high power, braking, landings and impacts add wear. At 30% condition or lower the part must be serviced before the next departure. Each service reduces maximum condition by five points. At 10% or lower, or once three services have been used, the next required work is replacement. Required work can take the balance below zero. Future earnings pay it down.
 
 The account and condition are shared by all builds and Quick flight in this browser. Resetting the aircraft does not erase wear or earnings. Quick flight restores the previous assembly when you return to the hangar.
+
+## Doors and engine access
+
+With the fuselage fitted, open **Doors & cowls** in the hangar or during an apron walkaround. Aim at either cabin door or cowling and press **O** to open or close it. **X** detaches the upper or lower cowling independently and stores it for refitting. All other fitted parts stay in place.
+
+In the hangar, aim at the exposed engine and press **E** or select **Service engine** to review work at the parts desk. Use **Refit** for an individual panel or **Refit & close all** before departing or boarding. Wait for the hinges to finish moving. Access positions are temporary and reset on reload.

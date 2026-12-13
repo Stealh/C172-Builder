@@ -82,7 +82,46 @@ for(const deflection of [-1,1,0]){
 }
 console.log('PASS cockpit sightlines and control travel');
 
+const body=models.get('fuselage'),fitted=asm.toJSON();
+const stepAccess=n=>{for(let i=0;i<n;i++)tick();app.aircraftGroup.updateMatrixWorld(true)};
+const exterior=(side,y,z)=>new t.Raycaster(new t.Vector3(side*2,y+2.15,z),new t.Vector3(-side,0,0),0,2);
+for(const [side,key] of [[-1,'left'],[1,'right']]){
+  const panel=body.getObjectByName(key+'Hinge');
+  assert(panel.getObjectByName(key+'Glass'));
+  const ray=exterior(side,-1.1,-1.8);
+  assert.equal(ray.intersectObject(body,true)[0].object.userData.access,key);
+  nodes[key+'Door'].click();stepAccess(20);
+  assert(panel.rotation.y*side>0&&panel.rotation.y*side<1.24);
+  stepAccess(37);assert.equal(panel.rotation.y,side*1.24);
+  assert(!ray.intersectObject(body,true).length,'Doorway still obstructed');
+  nodes[key+'Door'].click();stepAccess(55);
+  assert(panel.rotation.y===0);
+}
+nodes.accessBtn.click();
+nodes.upperCowl.click();nodes.lowerCowl.click();stepAccess(55);
+assert(body.getObjectByName('upperHinge').rotation.x>1);
+assert(body.getObjectByName('lowerHinge').rotation.x<-.5);
+nodes.engineWork.click();assert.equal(nodes.partSearch.value,'engine');nodes.closeShop.click();
+nodes.upperRemove.click();
+assert(!body.getObjectByName('upperHinge')&&body.getObjectByName('lowerHinge'));
+nodes.lowerRemove.click();stepAccess(1);
+assert(!body.getObjectByName('lowerHinge'));
+for(const side of [-1,1]){
+  let exposed=0;
+  for(let y=-1.38;y<-.83;y+=.04)for(let z=-3.65;z<-3.08;z+=.04){
+    const hit=exterior(side,y,z).intersectObject(app.aircraftGroup,true).find(h=>h.object.visible);
+    if(hit?.object.userData.partId==='engine')exposed++;
+  }
+  assert(exposed>20,'Engine obstructed on side '+side);
+}
+assert.deepEqual(asm.toJSON(),fitted);
+nodes.toFly.click();assert.equal(app.mode,'walk');
+nodes.secureAll.click();stepAccess(55);
+assert(body.getObjectByName('upperSkin')&&body.getObjectByName('lowerSkin'));
 nodes.toFly.click();tick();assert.equal(app.mode,'apron');
+nodes.leftDoor.click();stepAccess(55);nodes.board.click();assert.equal(app.mode,'apron');
+nodes.secureAll.click();stepAccess(55);
+console.log('PASS animated doors, independent cowls, engine access, refitting and boarding interlock');
 assert.equal(flight.px,136);assert.equal(flight.heading,270);
 assert(!world.hits(flight.px,0,flight.pz));assert(Math.abs(world.heightAt(136,0))<.01);
 nodes.board.click();tick();assert.equal(app.mode,'fly');const advance=n=>{for(let i=0;i<n;i++)tick()};
@@ -239,3 +278,4 @@ Object.assign(flight,{px:dest.x,pz:dest.z,msl:dest.elevFt,groundFt:dest.elevFt})
 tick();tick();assert.equal(career.cash,beforePay+reward(MISSIONS[0]));
 assert.equal(new Career(aircraft.parts,window.localStorage).cash,career.cash);
 console.log('PASS apron, wear, repair limits, replacement, grounding, saved account and single mission payout');
+

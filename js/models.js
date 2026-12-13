@@ -1,3 +1,4 @@
+import {fitAccess} from './access.js';
 import { readSkyhawk,detailedPart } from './airframe.js';
 // models.js
 // Detailed 3D models for each C172 part. Each builder returns a THREE.Group whose origin
@@ -213,7 +214,9 @@ const BUILDERS = {
     disc.name='propDisc';disc.visible=false;
     const blades=group(b1,b2);blades.name='blades';
     const hub=cyl(.098,.098,.105,std(0x45484b),0,0,.036,'z',32);
-    return group(blades,disc,hub);
+    const shaft=cyl(.049,.049,.305,std(0x9ca1a6,.35,.72),0,0,.224,'z',32);
+    const flange=cyl(.094,.074,.092,std(0x50545a,.48,.48),0,0,.345,'z',32);
+    return group(blades,disc,hub,shaft,flange);
   },
 
   // Spinner centred on the propeller flange. The broad aft rim covers the hub,
@@ -309,6 +312,7 @@ export function buildPartModel(part) {
   const builder = BUILDERS[part.id];
   const g = detailedPart(part,TEX) ?? (builder ? builder() : group(box(...part.size,std(part.color))));
   if(part.id==='fuselage'){
+    fitAccess(g);
     const interior=group();
     cabinTrim(interior);
     interior.name='interiorTrim';

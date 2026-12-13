@@ -1,3 +1,4 @@
+import {accessControls,labels} from './access.js';
 import {Career,dollars,reward} from './career.js';
 import {workshop} from './workshop.js';
 import {Startup} from './startup.js';
@@ -153,6 +154,60 @@ for (const part of aircraft.parts) {
 }
 
 // Dollies for heavy parts. Each one is parked at home until it carries a part.
+const access=accessControls(models.get('fuselage'));
+let accessShown=false;
+function showAccess(visible){
+  accessShown=visible;
+  $('accessPanel').classList.toggle('hidden',!visible);
+  if(visible&&lock.isLocked)lock.unlock();
+  displayAccess();
+}
+function displayAccess(){
+  const available=asm.has('fuselage')&&mode!=='fly'&&!held;
+  $('accessBtn').classList.toggle('hidden',!available);
+  if(!available){accessShown=false;$('accessPanel').classList.add('hidden')}
+  if(!accessShown)return;
+  for(const [key,p] of Object.entries(access.parts)){
+    const cowl=key==='upper'||key==='lower';
+    const button=$(key+(cowl?'Cowl':'Door'));
+    button.textContent=(p.removed?'Stored · ':p.open?'Close ':'Open ')+labels[key].toLowerCase();
+    button.disabled=p.removed;
+    if(cowl)$(key+'Remove').textContent=p.removed?'Refit':'Remove';
+  }
+  $('engineWork').classList.toggle('hidden',mode!=='walk');
+  $('engineWork').disabled=!asm.has('engine')||!['upper','lower'].some(k=>access.parts[k].removed||access.parts[k].open);
+  $('accessStatus').textContent=access.secured?'Aim at a panel and press O to open it. X removes a cowling.':
+    'Refit both cowlings and close all panels before boarding.';
+}
+function operate(key,detach=false){
+  if(mode==='fly'||held||!asm.has('fuselage'))return;
+  access.toggle(key,detach);displayAccess();
+}
+$('accessBtn').onclick=()=>showAccess(!accessShown);
+$('hideAccess').onclick=()=>showAccess(false);
+for(const key of Object.keys(labels)){
+  const cowl=key==='upper'||key==='lower';
+  $(key+(cowl?'Cowl':'Door')).onclick=()=>operate(key);
+  if(cowl)$(key+'Remove').onclick=()=>operate(key,true);
+}
+$('secureAll').onclick=()=>{
+  for(const [key,p] of Object.entries(access.parts)){
+    if(p.removed)operate(key,true);
+    else if(p.open)operate(key);
+  }
+  displayAccess();
+};
+$('engineWork').onclick=()=>{
+  if(mode!=='walk'||$('engineWork').disabled)return;
+  showAccess(false);useComputer();
+  $('partSearch').value='engine';$('partSearch').oninput();
+};
+function accessHint(hit){
+  if(!hit?.access||!asm.has('fuselage'))return '';
+  const key=hit.access;
+  return labels[key]+' · O to '+(access.parts[key].open?'close':'open')+
+    (key==='upper'||key==='lower'?' · X to remove':'');
+}
 const dollies = hangar.dollies.map(d => ({ ...d, busy: null }));
 let heldDolly = null;
 
@@ -290,9 +345,11 @@ function aimedPart() {
   const hits = ray.intersectObjects(mode==='apron'?aircraftGroup.children:[...models.values()], true);
   for (const h of hits) {
     if(mode==='apron'&&(!h.object.visible||!asm.has(h.object.userData.partId)))continue;
-    if(h.object.material?.transparent && h.object.material.opacity<.2)continue;
+    const accessKey=h.object.userData.access;
+    if(!h.object.visible)continue;
+    if(!accessKey&&h.object.material?.transparent && h.object.material.opacity<.2)continue;
     const id = h.object.userData.partId;
-    if (id && id !== held) return { id, distance: h.distance };
+    if (id && id !== held) return { id, distance: h.distance, access:accessKey };
   }
   return null;
 }
@@ -340,6 +397,7 @@ function removeAimed() {
   if (held) return log('Put down what you are holding first (G).', 'bad');
   const a = aimedPart();
   if (!a || !asm.has(a.id)) return log('Look at an installed part, then press X to take it off.');
+  if(a.id==='fuselage'&&!access.secured)return showAccess(true);
   if (heavyOf.get(a.id) && !dollies.some(d => !d.busy)) {
     return log('No free dolly. Heavy parts need one of the two dollies.', 'bad');
   }
@@ -362,6 +420,9 @@ function updateHint() {
   } else {
     const a = aimedPart();
     if (!a) text = 'Click to look around  ·  WASD move  ·  E pick up  ·  Esc release';
+    else if(accessHint(a))text=accessHint(a);
+    else if(a.id==='engine'&&asm.has('engine')&&['upper','lower'].some(k=>access.parts[k].removed||access.parts[k].open))
+      text='Engine · E to inspect maintenance and prices';
     else if (asm.has(a.id)) text = `${partById.get(a.id).name} (installed). Press X to take it off.`;
     else text = `${partById.get(a.id).name}. Press E to pick it up.`;
   }
@@ -452,6 +513,7 @@ document.addEventListener('pointerlockchange', () => {
 
 function board(){
   if(mode!=='apron')return;
+  if(!access.secured)return showAccess(true);
   setMode('fly');setCameraMode('cockpit');
   log('Stand 3 · Follow the yellow line west to taxiway A. Turn left for runway 36.','good');
 }
@@ -482,6 +544,7 @@ function setMode(m) {
   if(m!=='fly')tracker.cancel();
   document.body.classList.remove('clean');
   mode = m;
+  showAccess(false);
   crouched=false;
   keys.clear();leverGrab=null;
   document.body.classList.toggle('flying',m==='fly');
@@ -549,6 +612,7 @@ function setMode(m) {
 $('toWalk').onclick = () => setMode('walk');
 $('toFly').onclick = () => {
   if(mode!=='walk')return;
+  if(!access.secured)return showAccess(true);
   if(career.due(asm).length){
     if(quickRestore)setMode('walk');
     useComputer();
@@ -719,6 +783,8 @@ function refreshCheck() {
 }
 
 function refreshAll() {
+  if(!asm.has('fuselage'))access.reset();
+  displayAccess();
   refreshAccount();
   syncInputsFromAsm();
   renderBin();
@@ -875,6 +941,15 @@ window.addEventListener('keydown', e => {
   keys.add(k);
   keys.add(e.code); // Physical key positions keep controls consistent on QWERTY and AZERTY.
   if (e.repeat) return;
+  if(mode!=='fly'&&!held&&asm.has('fuselage')){
+    if(k==='escape'&&accessShown){showAccess(false);return}
+    if(k==='o'||k==='x'){
+      const key=aimedPart()?.access;
+      if(k==='o'){if(key)operate(key);else showAccess(!accessShown);return}
+      if(key==='upper'||key==='lower'){operate(key,true);return}
+      if(key)return;
+    }
+  }
   if(mode==='apron'){
     if(k==='c')crouched=!crouched;
     if(k==='e')board();
@@ -883,7 +958,12 @@ window.addEventListener('keydown', e => {
   if(k==='p')$('togglePanels').click();
   if (mode === 'walk') {
     if (k === 'c') crouched=!crouched;
-    if (k === 'e') {if(!held&&nearDesk())useComputer();else interactE()}
+    if (k === 'e') {
+      if(!held&&nearDesk())useComputer();
+      else if(!held&&aimedPart()?.id==='engine'&&['upper','lower'].some(k=>access.parts[k].removed||access.parts[k].open)){
+        showAccess(true);$('engineWork').click();
+      }else interactE();
+    }
     if (k === 'g') dropHeld();
     if (k === 'x') removeAimed();
   } else {
@@ -942,11 +1022,14 @@ function frame(now) {
     renderer.render(showcase,showcaseCamera);return;
   }
 
+  const secured=access.secured;
+  access.update(dt);
+  if(secured!==access.secured)displayAccess();
   if(mode==='apron'){
     moveWalk(dt);world.sky.position.copy(camera.position);
     aircraftGroup.updateMatrixWorld(true);camera.updateMatrixWorld(true);
     const hit=aimedPart();
-    $('inspect').textContent=hit?partById.get(hit.id).name+' · '+Math.floor(career.quote(hit.id).life)+'% condition':'Approach and aim at a part to inspect it';
+    $('inspect').textContent=accessHint(hit)||(hit?partById.get(hit.id).name+' · '+Math.floor(career.quote(hit.id).life)+'% condition':'Approach and aim at a part to inspect it');
   } else if (mode === 'walk') {
     if(!desk.opened)moveWalk(dt);
     updateRig();
@@ -1150,7 +1233,7 @@ $('menuClose').onclick = () => openMenu(false);
 $('menuHelp').onclick = () => $('helpPanel').classList.toggle('hidden');
 $('quickFlight').onclick=()=>{
   setMode('walk');
-  quickRestore=asm.toJSON();
+  access.reset();quickRestore=asm.toJSON();
   asm.fromJSON({...quickRestore,installed:aircraft.parts.map(p=>p.id)});
   asm.occupied.pilot=true;if(!asm.fuelFraction)asm.fuelFraction=.75;
   applyBuildToScene();refreshAll();openMenu(false);$('toFly').click();

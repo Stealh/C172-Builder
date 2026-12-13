@@ -231,6 +231,7 @@
       <button class="tab active" id="toWalk">Hangar</button>
       <button class="tab" id="toFly">Pre-flight &amp; fly</button>
     </div>
+    <button class="btn hidden" id="accessBtn">Doors &amp; cowls</button>
     <button class="btn" id="deskBtn">Parts desk</button><span id="wallet"></span>
     <div id="modeTitle"></div>
     <button class="btn" id="togglePanels">Panels · P</button><button class="btn" id="menuBtn">Menu</button>
@@ -245,7 +246,15 @@
       <p id="shopNote" role="status"></p>
     </article>
   </section>
-  <div id="ramp" class="hidden"><strong>GA apron · Walkaround</strong>
+  <section id="accessPanel" class="hidden" aria-label="Aircraft access">
+    <header><strong>Aircraft access</strong><button class="btn small" id="hideAccess">Close menu</button></header>
+    <div><button class="btn" id="leftDoor">Open pilot door</button><button class="btn" id="rightDoor">Open passenger door</button></div>
+    <div><button class="btn" id="upperCowl">Open upper cowling</button><button class="btn" id="upperRemove">Remove</button></div>
+    <div><button class="btn" id="lowerCowl">Open lower cowling</button><button class="btn" id="lowerRemove">Remove</button></div>
+    <footer><button class="btn" id="engineWork">Service engine</button><button class="btn primary" id="secureAll">Refit &amp; close all</button></footer>
+    <small id="accessStatus" role="status"></small>
+  </section>
+  <div id="ramp"  class="hidden"><strong>GA apron · Walkaround</strong>
     <div>Click to look · WASD move · C crouch · Esc release</div>
     <div id="inspect"></div><button class="btn primary" id="board">Board aircraft · E</button>
   </div>
