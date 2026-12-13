@@ -341,8 +341,8 @@ const BUILDERS = {
     return group(wheelAt(-1.4, 0), wheelAt(1.4, 0), wheelAt(0, -1.28));
   },
 
-  fuel_tank_left: () => fuelTank(),
-  fuel_tank_right: () => fuelTank(),
+  fuel_tank_left: () => fuelTank(-1),
+  fuel_tank_right: () => fuelTank(1),
 
   fuel_selector: () => group(
     box(0.15, 0.1, 0.15, std(DARK)),
@@ -439,12 +439,7 @@ const BUILDERS = {
   seat_pilot: () => group(box(0.46, 0.12, 0.46, std(LEATHER), 0, -0.18, 0), box(0.46, 0.48, 0.12, std(LEATHER), 0, 0.08, 0.16), box(0.5, 0.08, 0.5, std(STEEL), 0, -0.28, 0)),
   seat_copilot: () => group(box(0.46, 0.12, 0.46, std(LEATHER), 0, -0.18, 0), box(0.46, 0.48, 0.12, std(LEATHER), 0, 0.08, 0.16), box(0.5, 0.08, 0.5, std(STEEL), 0, -0.28, 0)),
 
-  pitot_tube: () => group(
-    cyl(0.02, 0.02, 0.6, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 10),
-    cyl(0.04, 0.04, 0.12, std(METAL, 0.3, 0.8), 0, 0, -0.3, 'z', 10),
-  ),
-
-  static_port: () => group(cyl(0.04, 0.04, 0.02, std(METAL, 0.3, 0.8), 0, 0, 0, 'z', 12)),
+  static_port: () => group(cyl(0.04, 0.04, 0.02, std(METAL, 0.3, 0.8), 0, 0, 0, 'x', 12)),
 
   antenna: () => group(cyl(0.012, 0.012, 0.5, std(BLACK), 0, 0, 0, 'y', 8)),
 
@@ -471,13 +466,21 @@ function bladeGeometry() {
   return geo;
 }
 
-// Wing fuel tank: a capsule along the chord with a fuel cap.
-function fuelTank() {
+// Wing fuel tank: a thin slab inside the wing, following the wing's thickness taper
+// from the root outboard. The filler cap pokes through the top skin, as on the real aircraft.
+// side = -1 for the left wing, +1 for the right. Local x runs outboard from the tank centre.
+function fuelTank(side) {
+  const geo = new THREE.BoxGeometry(1.5, 0.06, 0.7, 12, 1, 4);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const lx = p.getX(i);
+    p.setX(i, side * lx);
+    p.setY(i, p.getY(i) + (0.075 + 0.27 * lx));
+  }
+  geo.computeVertexNormals();
   return group(
-    cyl(0.14, 0.14, 1.2, std(0x3c6e9e, 0.4, 0.3), 0, 0, 0, 'z', 20),
-    mesh(new THREE.SphereGeometry(0.14, 16, 12), std(0x3c6e9e, 0.4, 0.3), 0, 0, 0.6),
-    mesh(new THREE.SphereGeometry(0.14, 16, 12), std(0x3c6e9e, 0.4, 0.3), 0, 0, -0.6),
-    cyl(0.03, 0.03, 0.03, std(BLACK), 0, 0.14, 0.05, 'y', 10),
+    mesh(geo, std(0x3c6e9e, 0.4, 0.3)),
+    cyl(0.04, 0.04, 0.16, std(BLACK), side * 0.6, 0.28, 0, 'y', 12),
   );
 }
 

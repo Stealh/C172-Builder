@@ -90,10 +90,10 @@ export const C172 = {
 
     // ---------- Fuel ----------
     { id: 'fuel_tank_left', name: 'Left fuel tank', cat: 'Fuel', weight: 10, arm: 90,
-      requires: ['wing_left'], pos: [-4.0, -0.45, -1.7], size: [0.8, 0.2, 1.4], color: 0x3c6e9e,
+      requires: ['wing_left'], pos: [-2.25, -0.46, -1.75], size: [1.5, 0.1, 0.7], color: 0x3c6e9e,
       desc: 'Holds fuel in the left wing. Fuel weight is added to the aircraft.' },
     { id: 'fuel_tank_right', name: 'Right fuel tank', cat: 'Fuel', weight: 10, arm: 90,
-      requires: ['wing_right'], pos: [4.0, -0.45, -1.7], size: [0.8, 0.2, 1.4], color: 0x3c6e9e,
+      requires: ['wing_right'], pos: [2.25, -0.46, -1.75], size: [1.5, 0.1, 0.7], color: 0x3c6e9e,
       desc: 'Holds fuel in the right wing.' },
     { id: 'fuel_selector', name: 'Fuel selector valve', cat: 'Fuel', weight: 2, arm: 75,
       requires: ['fuel_tank_left', 'fuel_tank_right'], pos: [0, -0.4, 0.3], size: [0.2, 0.2, 0.2], color: 0xcc3333,
@@ -130,14 +130,11 @@ export const C172 = {
     // ---------- Instruments ----------
 
     // ---------- Avionics and other ----------
-    { id: 'pitot_tube', name: 'Pitot tube', cat: 'Other', weight: 1, arm: 95,
-      requires: ['wing_left'], pos: [-3.0, -0.68, -1.4], size: [0.05, 0.05, 0.5], cyl: true, color: 0xcccccc,
-      desc: 'Air pressure sensor for airspeed. Mounted on the wing.' },
     { id: 'static_port', name: 'Static port', cat: 'Other', weight: 1, arm: 75,
-      requires: ['fuselage'], pos: [0.8, 0.2, 0.5], size: [0.08, 0.08, 0.08], color: 0xcccccc,
+      requires: ['fuselage'], pos: [0.62, -0.3, -1.2], size: [0.02, 0.08, 0.08], color: 0xcccccc,
       desc: 'Air pressure sensor for altitude.' },
     { id: 'antenna', name: 'Radio antenna', cat: 'Avionics', weight: 1, arm: 75,
-      requires: ['fuselage'], pos: [0, 0.9, 0.6], size: [0.04, 0.5, 0.04], color: 0x111111,
+      requires: ['fuselage'], pos: [0, 0.6, 3.0], size: [0.04, 0.5, 0.04], color: 0x111111,
       desc: 'Radios need an antenna to work.' },
   ],
 };
