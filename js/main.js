@@ -741,10 +741,10 @@ function frame(now) {
       }
     }
     const throttleLever = models.get('throttle_console')?.getObjectByName('throttleLever');
-    // Push-pull: the knob slides in its slot. Full forward is -0.02, idle is 0.06 (metres along z).
-    if (throttleLever) throttleLever.position.z = -0.02 + (1 - throttleSetting) * 0.08;
+    // Push-pull: the lever slides in its slot. Full forward is -0.06, idle is +0.06 (metres along z).
+    if (throttleLever) throttleLever.position.z = -0.06 + (1 - throttleSetting) * 0.12;
     const mixtureLever = models.get('throttle_console')?.getObjectByName('mixtureLever');
-    if (mixtureLever) mixtureLever.position.z = -0.02 + (1 - mixtureSetting) * 0.08;
+    if (mixtureLever) mixtureLever.position.z = -0.06 + (1 - mixtureSetting) * 0.12;
     const flapLever = models.get('throttle_console')?.getObjectByName('flapLever');
     if (flapLever) flapLever.rotation.x = flapsDown ? -0.48 : 0.12;
     const pedals = models.get('rudder_pedals');

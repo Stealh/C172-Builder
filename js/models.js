@@ -430,14 +430,15 @@ const BUILDERS = {
   throttle_console: () => {
     // Compact centre pedestal with two C172 push-pull engine controls.
     const root = group(box(0.22, 0.10, 0.40, std(0x25282b), 0, 0.02, 0));
-    // Each control is a knob on a fixed slot. Moving it fore and aft is the push-pull action:
-    // the knob slides along z (forward = more throttle or richer mixture). Main sets control.position.z.
+    // Each control is a vertical lever rising out of a slot in the top of the pedestal, with a knob
+    // at the top, in the gap between the altimeter and the tachometer. Push-pull slides the lever
+    // along the slot (z): forward = more throttle or richer mixture. Main sets control.position.z.
     const makeControl = (name, x, colour) => {
-      root.add(box(0.032, 0.02, 0.12, std(0x111315), x, 0.05, 0.11)); // fixed slot plate
+      root.add(box(0.030, 0.012, 0.16, std(0x111315), x, 0.075, 0)); // fixed slot plate in the box top
       const control = group(); control.name = name;
-      control.add(rod([0, 0.02, -0.04], [0, 0.02, 0.09], 0.007, std(0xb8bec4, 0.35, 0.75)));
-      control.add(cyl(0.022, 0.022, 0.04, std(colour), 0, 0.02, 0.09, 'z', 16));
-      control.position.set(x, 0.05, 0.06);
+      control.add(rod([0, 0, 0], [0, 0.14, 0], 0.007, std(0xb8bec4, 0.35, 0.75)));
+      control.add(cyl(0.022, 0.022, 0.04, std(colour), 0, 0.15, 0, 'y', 16));
+      control.position.set(x, 0.075, 0);
       root.add(control);
     };
     makeControl('throttleLever', -0.05, 0x202326);
