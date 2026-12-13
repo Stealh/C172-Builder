@@ -115,3 +115,8 @@ body.home>:not(#menu):not(#view):not(script){display:none!important}
 #needles i{position:absolute;background:#77ead2}#locBar{width:2px;height:100%}#gsBar{height:2px;width:100%}
 .flying #apStrip:not(:empty){position:fixed;top:108px;left:50%;transform:translateX(-50%);background:#0b1c28e8;color:#8effdc;font:600 12px monospace;border-radius:8px;padding:7px 12px;z-index:8;pointer-events:none}
 #jobInfo{color:#efcc95;margin-top:6px}
+
+#floorMap{position:fixed;top:15vh;left:50%;transform:translateX(-50%);width:min(670px,85vw,88vh);border:1px solid #6f8998;border-radius:16px;box-shadow:0 12px 40px #0007;background:#0d202bf5;padding:16px;pointer-events:none;z-index:28}
+#floorMap span{float:right}#floorMap svg{display:block;width:100%;margin:12px auto;background:#112c3a}
+#floorMap text{font:bold 1.45px Arial;text-anchor:middle;fill:white}
+#floorMap small{color:#ffbf50}

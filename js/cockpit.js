@@ -1,3 +1,4 @@
+import {registration} from './registration.js';
 import * as T from 'three';
 import {buildDials} from './instruments.js';
 
@@ -57,7 +58,7 @@ export function panel(){
     }
     for(let k=0;k<6;k++)block(p,.013,.009,.006,charcoal,.092+k*.018,y-.016,.108);
   }
-  badge(p,'N172SP',-.221,.228,.072,.077,.018);
+  badge(p,registration,-.221,.228,.072,.077,.018);
   badge(p,'SKYHAWK',.345,.139,.072,.116,.023,'#dfded6','#4a4b4c');
   block(p,.211,.093,.012,graphite,.34,-.236,.079);
   block(p,.204,.085,.014,charcoal,.34,-.236,.08);

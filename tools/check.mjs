@@ -10,12 +10,13 @@ class Elem {
  appendChild(e){this.children.push(e)} add(){}setAttribute(){} addEventListener(){} prepend(){} click(){this.onclick()} getContext(){return new Proxy({},{get:(o,k)=>o[k]||(()=>({addColorStop(){}}))})}
 }
 globalThis.document={createElement:()=>new Elem(),getElementById:k=>{assert(html.includes('id="'+k+'"'),k);return nodes[k]??=new Elem()},addEventListener(){},querySelectorAll:()=>[]}
-Object.assign(globalThis,{window:globalThis,innerWidth:1366,innerHeight:768,devicePixelRatio:1,addEventListener(){},Option:Elem,confirm:()=>true,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},requestAnimationFrame:cb=>queue.push(cb),skyhawkURL:k=>packed[k][1],skyhawkAsset:async k=>new Response(Buffer.from(packed[k][1],'base64'))});
+const keysInTest={};
+Object.assign(globalThis,{window:globalThis,innerWidth:1366,innerHeight:768,devicePixelRatio:1,addEventListener(type,fn){keysInTest[type]=fn},Option:Elem,confirm:()=>true,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},requestAnimationFrame:cb=>queue.push(cb),skyhawkURL:k=>packed[k][1],skyhawkAsset:async k=>new Response(Buffer.from(packed[k][1],'base64'))});
 document.body=new Elem();
 registerHooks({resolve(id,c,next){return imports[id]?{shortCircuit:true,url:'test:'+id}:next(id,c)},load(url,c,next){
  if(!url.startsWith('test:'))return next(url,c);
  let source=Buffer.from(imports[url.slice(5)].split(',')[1],'base64').toString();
- if(url==='test:app/main.js')source=source.replace('new THREE.WebGLRenderer({ antialias: true })','({domElement:document.createElement(),shadowMap:{},setPixelRatio(){},setSize(){},render(){}})')+'\nexport {asm,flight,models,world,changePart,aircraft,holdPart,dropHeld,aircraftGroup,mode,career,tracker};';
+ if(url==='test:app/main.js')source=source.replace('new THREE.WebGLRenderer({ antialias: true })','({domElement:document.createElement(),shadowMap:{},setPixelRatio(){},setSize(){},render(){}})')+'\nexport {asm,flight,models,world,changePart,aircraft,holdPart,dropHeld,aircraftGroup,mode,career,tracker,hangar,blocked,camera};';
  if(url==='test:app/models.js')source=source.replace('new THREE.TextureLoader()','{loadAsync:()=>new THREE.Texture()}');
  return {shortCircuit:true,format:'module',source}
 }});
@@ -23,6 +24,36 @@ const t=await import('three'),app=await import('app/main.js');
 const {asm,flight,models,world,aircraft,changePart}=app;
 let now=performance.now();const tick=()=>queue.shift()(now+=16);
 tick();nodes.menuNew.click();tick();
+const press=key=>{
+ const event={key,code:'Key'+key.toUpperCase(),target:{matches:()=>false}};
+ keysInTest.keydown(event);keysInTest.keyup(event);
+};
+press('k');tick();assert(!nodes.floorMap.classList.contains('hidden'));press('k');assert(nodes.floorMap.classList.contains('hidden'));
+const home=app.camera.position.clone();
+app.camera.position.set(18,1.7,-21.5);press('e');assert.equal(nodes.partSearch.value,'engine');nodes.closeShop.click();
+app.camera.position.set(9,1.7,-18.54);press('e');assert(!nodes.workshop.classList.contains('hidden'));nodes.closeShop.click();
+app.camera.position.copy(home);
+const {visitors,rooms}=await import('app/facility.js');
+const {registration,markedSkin}=await import('app/registration.js');
+assert.equal(registration,'OO-GAQ');
+const paint=markedSkin({image:{width:2048,height:2048}});
+assert.equal(paint.name,registration);assert.equal(paint.image.width,2048);
+assert.equal(app.hangar.halfX,38);assert.equal(app.hangar.halfZ,27);
+for(let x=-34;x<=34;x+=.25)assert(!app.blocked(x,-15),'Aisle '+x);
+for(let i=0;i<rooms.length;i++){
+ const x=-30+12*i;
+ for(let z=-15;z>=-20.5;z-=.1)assert(!app.blocked(x,z),rooms[i]);
+ assert(app.blocked(x+3,-18));assert(app.blocked(x-6,-22));
+}
+for(const [id,x,z,ready] of visitors){
+ const plane=app.hangar.root.getObjectByName(id);
+ assert(plane&&app.blocked(x,z));
+ assert.equal(plane.children.filter(o=>o.name.startsWith('parked_')).length===aircraft.parts.length,ready);
+ assert.equal(!!plane.getObjectByName('upperHinge'),ready);
+ assert(!plane.getObjectByName('parked_fuselage').userData.partId);
+ assert(!app.aircraftGroup.getObjectByName(id));
+}
+console.log('PASS six accessible rooms, four independent aircraft and OO-GAQ paint');
 for(const part of aircraft.parts){
  const model=models.get(part.id);
  const b=new t.Box3().setFromObject(model);assert(!b.isEmpty()&&Number.isFinite(b.min.x),part.id);

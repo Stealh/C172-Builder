@@ -1,11 +1,12 @@
+import {buildFacility} from './facility.js';
 // hangar.js
 // The building you walk around in: floor, walls, lights, workbenches with tools,
 // tool chests, parts racks, and the floor bays where big parts lie.
 
 import * as THREE from 'three';
 
-export const HALF_X = 18;
-export const HALF_Z = 14;
+export const HALF_X = 38;
+export const HALF_Z = 27;
 const HEIGHT = 9;
 
 const std = (color, roughness = 0.7, metalness = 0.2, extra = {}) =>
@@ -64,10 +65,7 @@ export function buildHangar() {
   add(box(0.3, HEIGHT, HALF_Z * 2, std(0xc9ccd1, 0.8, 0), -HALF_X, HEIGHT / 2, 0));
   add(box(0.3, HEIGHT, HALF_Z * 2, std(0xc9ccd1, 0.8, 0), HALF_X, HEIGHT / 2, 0));
   add(box(HALF_X * 2, 0.3, HALF_Z * 2, std(0x8e959d, 0.6, 0.4), 0, HEIGHT, 0));
-  for (let z = -12; z <= 12; z += 4) {
-    add(box(HALF_X * 2, 0.45, 0.25, std(0x5b6168, 0.5, 0.6), 0, HEIGHT - 0.5, z));
-  }
-
+  buildFacility(root,colliders);
   // Ceiling lamps and lights
   const lampMat = std(0xffffff, 0.3, 0, { emissive: 0xfff3dd, emissiveIntensity: 1.5 });
   for (const x of [-10, 0, 10]) {

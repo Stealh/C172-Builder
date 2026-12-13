@@ -77,3 +77,9 @@ All frequencies are fictional. Select the airport identifier to preview its runw
 - Engage above 75 ft AGL and 55 kt with the engine running. Manage power, terrain clearance, speed and flaps yourself. Z, AP OFF or manual flight inputs disconnect.
 
 Accept jobs while parked. Passengers need the front passenger seat available. Cargo and passenger weight affects flight performance. Stop below 5 kt on each delivery runway. The mail route unloads 50 lb per stop. The home ILS exercise requires glide slope capture. Cancel while parked to unload without payment.
+
+## Hangar 01
+
+OO-GAQ occupies the central build bay in the 76 × 54 m hangar. Press K to toggle a live floor plan. Hold Shift to walk faster with empty hands. The two complete and two partially assembled aircraft in the side bays are static displays.
+
+Walk past the nose to the signed north corridor. From left to right the rooms are the washroom, staff break room, operations office, parts room, engine shop and avionics lab. Press E at the parts room computer for the catalog or at the engine stand to browse engine work. The original parts desk and storage racks remain available.

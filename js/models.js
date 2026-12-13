@@ -1,3 +1,4 @@
+import {markedSkin} from './registration.js';
 import {fitAccess} from './access.js';
 import { readSkyhawk,detailedPart } from './airframe.js';
 // models.js
@@ -120,7 +121,8 @@ export async function loadAirframe(base = 'assets/xplane/') {
     try {
       const tex = await loader.loadAsync(base + 'tex/' + name + '.jpg');
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy=8; TEX[name] = tex;
+      tex.anisotropy=8;
+      TEX[name]=name==='fuselage'?markedSkin(tex):tex;
     } catch (_) { /* missing texture: the airframe falls back to plain paint */ }
   }));
   await Promise.all(XP_PARTS.map(async name => {
