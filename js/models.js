@@ -360,7 +360,7 @@ const BUILDERS = {
   cockpit_panel: () => {
     // Compact rounded instrument binnacle with softened edges.
     const shape = new THREE.Shape();
-    const w = 1.02, h = 0.50, r = 0.11;
+    const w = 1.00, h = 0.50, r = 0.11;
     shape.moveTo(-w / 2 + r, -h / 2);
     shape.lineTo(w / 2 - r, -h / 2);
     shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
