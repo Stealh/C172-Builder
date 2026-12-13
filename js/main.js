@@ -11,11 +11,14 @@ import { buildPartModel, loadAirframe } from './models.js';
 import { buildHangar } from './hangar.js';
 import { buildWorld } from './world.js';
 import { FT_M } from './flight.js';
+import { EngineAudio } from './audio.js';
 
 // ---------- Game state ----------
 const aircraft = C172;
 const asm = new Assembly(aircraft);
 const flight = new Flight(asm);
+const engineAudio = new EngineAudio();
+let invertedPitch = localStorage.getItem('c172-inverted-pitch') === 'true';
 const partById = new Map(aircraft.parts.map(p => [p.id, p]));
 
 const AIRCRAFT_Y = 2.15;   // wheel contact height above the hangar floor
@@ -591,10 +594,17 @@ $('copilot').onchange = e => { asm.occupied.copilot = e.target.checked; renderWB
 
 // ---------- Engine buttons ----------
 $('startEngine').onclick = () => {
+  engineAudio.start(); // User gesture unlocks browser audio.
   const r = flight.startEngine();
   log(r.message, r.ok ? 'good' : 'bad');
 };
-$('stopEngine').onclick = () => { flight.stopEngine(); log('Engine shut down.'); };
+$('stopEngine').onclick = () => { flight.stopEngine(); engineAudio.stop(); log('Engine shut down.'); };
+$('invertPitch').checked = invertedPitch;
+$('invertPitch').onchange = e => {
+  invertedPitch = e.target.checked;
+  localStorage.setItem('c172-inverted-pitch', String(invertedPitch));
+  log(`Pitch controls ${invertedPitch ? 'inverted' : 'normal'}.`);
+};
 $('resetFlight').onclick = () => { flight.reset(); seenWarnings = new Set(); log('Flight reset to the runway threshold.'); };
 
 // ---------- Keyboard ----------
@@ -631,7 +641,7 @@ function readFlightControls() {
   const roll = (keys.has('KeyD') || keys.has('arrowright') ? 1 : 0) - (keys.has('KeyA') || keys.has('arrowleft') ? 1 : 0);
   const yaw = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
   const trim = (keys.has('t') ? 1 : 0) - (keys.has('g') ? 1 : 0);
-  return { pitch, roll, yaw, trim };
+  return { pitch: invertedPitch ? -pitch : pitch, roll, yaw, trim };
 }
 
 let throttleSetting = 0;
@@ -662,6 +672,7 @@ function frame(now) {
     const groundFt = world.heightAt(flight.px, flight.pz) / FT_M;
     const flightControls = readFlightControls();
     const snap = flight.update(dt, { ...flightControls, throttle: throttleSetting * mixtureSetting }, flapsDown, groundFt);
+    engineAudio.update(snap.rpm, snap.throttle, snap.engineRunning);
 
     aircraftGroup.rotation.order = 'YXZ';
     aircraftGroup.position.set(snap.px, AIRCRAFT_Y + snap.msl * FT_M, snap.pz);
