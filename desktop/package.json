@@ -1,0 +1,40 @@
+{
+  "name": "skyhawk-builder",
+  "productName": "C172 Builder",
+  "version": "1.0.0",
+  "description": "Build and fly a Cessna 172 Skyhawk",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "build-web": "node build-web.mjs",
+    "start": "npm run build-web && electron .",
+    "dist": "npm run build-web && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.stealh.c172builder",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "C172-Builder.exe",
+      "signAndEditExecutable": false
+    }
+  }
+}
