@@ -360,7 +360,7 @@ const BUILDERS = {
   cockpit_panel: () => {
     // Compact rounded instrument binnacle with softened edges.
     const shape = new THREE.Shape();
-    const w = 1.05, h = 0.50, r = 0.11;
+    const w = 1.02, h = 0.50, r = 0.11;
     shape.moveTo(-w / 2 + r, -h / 2);
     shape.lineTo(w / 2 - r, -h / 2);
     shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
@@ -418,7 +418,7 @@ const BUILDERS = {
       pivot.add(box(0.105, 0.075, 0.055, std(0x343a40, 0.5, 0.5), 0, -0.005, -0.006));
       pivot.add(box(0.055, 0.035, 0.035, std(0xb7bdc3, 0.35, 0.7), 0, -0.005, 0.026));
       pivot.position.set(x, -0.015, 0.025);
-      pivot.scale.setScalar(0.82);
+      pivot.scale.setScalar(0.76);
       assembly.add(pivot);
       return assembly;
     };
