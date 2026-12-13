@@ -83,6 +83,7 @@
     .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
     input[type=range] { width: 140px; accent-color: var(--accent); }
     input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+    select { background: #0b1420; color: inherit; border: 1px solid rgba(139,190,235,.2); border-radius: 7px; padding: 4px 6px; max-width: 200px; font: inherit; }
 
     #log div { margin: 2px 0; color: #aeb7c4; }
     #log div.good { color: var(--good); }
@@ -305,6 +306,15 @@
       </div>
       <div class="inline" style="margin-top:8px;"><label for="invertPitch">Invert pitch controls</label><input id="invertPitch" type="checkbox" /></div>
       <div id="hud" style="margin-top:10px;"></div>
+      <div class="nav-block" style="margin-top:10px;">
+        <div class="inline"><span>Mission</span><select id="missionSelect"></select></div>
+        <div class="btn-row" style="margin-top:6px;">
+          <button class="btn small primary" id="startMission">Start mission</button>
+          <button class="btn small" id="cancelMission">Cancel</button>
+        </div>
+        <div class="inline" style="margin-top:8px;"><span>Fly to</span><select id="navSelect"></select></div>
+        <div id="navInfo" class="small" style="margin-top:6px;"></div>
+      </div>
       <div class="small" style="margin-top:8px;">
         <kbd>W/Z</kbd><kbd>S</kbd> pitch · <kbd>A/Q</kbd><kbd>D</kbd> roll · <kbd>Q/A</kbd><kbd>E</kbd> rudder ·
         <kbd>Shift</kbd><kbd>Ctrl</kbd> throttle · <kbd>F</kbd> flaps · <kbd>C</kbd> camera

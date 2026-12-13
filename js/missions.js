@@ -1,0 +1,61 @@
+// missions.js
+// Navigation and mission tracking. Pure logic, no Three.js.
+// Coordinates: px is east, pz is south, in metres. Compass headings are in degrees.
+
+const NM = 1852;
+
+// Distance, bearing and turn needed to reach a target airport from the aircraft.
+export function navSolution(snap, target) {
+  const dx = target.x - snap.px, dz = target.z - snap.pz;
+  const dist = Math.hypot(dx, dz);
+  const brg = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
+  const turn = ((brg - snap.heading) % 360 + 540) % 360 - 180; // positive = turn right
+  return { distNm: dist / NM, brg, turn };
+}
+
+// Tracks a mission: a list of airports to land at, in order.
+// A leg counts as flown when the aircraft has been airborne and then lands, slow, on or near the target runway.
+export class MissionTracker {
+  constructor(getAirport) {
+    this.getAirport = getAirport;
+    this.mission = null;
+    this.index = 0;
+    this.wasAirborne = false;
+  }
+
+  get active() { return this.mission !== null; }
+
+  get target() {
+    return this.mission ? this.getAirport(this.mission.route[this.index]) : null;
+  }
+
+  start(mission) {
+    this.mission = mission;
+    this.index = 0;
+    this.wasAirborne = false;
+  }
+
+  cancel() {
+    this.mission = null;
+  }
+
+  // Returns null, { type: 'leg', airport } when a leg is landed, or { type: 'complete', name }.
+  update(snap) {
+    if (!this.mission) return null;
+    if (snap.airborne) { this.wasAirborne = true; return null; }
+    if (!this.wasAirborne) return null;
+    const t = this.target;
+    if (!t) return null;
+    const dist = Math.hypot(snap.px - t.x, snap.pz - t.z);
+    if (dist > t.runway / 2 + 150 || snap.speed > 45) return null;
+    this.wasAirborne = false;
+    const landedAt = t;
+    this.index++;
+    if (this.index >= this.mission.route.length) {
+      const name = this.mission.name;
+      this.mission = null;
+      return { type: 'complete', name };
+    }
+    return { type: 'leg', airport: landedAt };
+  }
+}

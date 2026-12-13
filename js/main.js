@@ -10,6 +10,8 @@ import { Flight } from './flight.js';
 import { buildPartModel, loadAirframe } from './models.js';
 import { buildHangar } from './hangar.js';
 import { buildWorld } from './world.js';
+import { AIRPORTS, MISSIONS, airportById } from './airports.js';
+import { MissionTracker, navSolution } from './missions.js';
 import { updateInstruments } from './instruments.js';
 import { FT_M } from './flight.js';
 import { EngineAudio } from './audio.js';
@@ -629,6 +631,27 @@ $('invertPitch').onchange = e => {
 };
 $('resetFlight').onclick = () => { flight.reset(); seenWarnings = new Set(); log('Flight reset to the runway threshold.'); };
 
+// Navigation and missions
+const tracker = new MissionTracker(airportById);
+let manualTarget = null;
+$('navSelect').add(new Option('None', ''));
+for (const ap of AIRPORTS) $('navSelect').add(new Option(`${ap.ident} · ${ap.name}`, ap.id));
+for (const m of MISSIONS) $('missionSelect').add(new Option(`${m.name} (${m.route.length} leg${m.route.length > 1 ? 's' : ''})`, m.id));
+$('missionSelect').title = MISSIONS.map(m => `${m.name}: ${m.desc}`).join('\n');
+$('navSelect').onchange = e => {
+  manualTarget = e.target.value ? airportById(e.target.value) : null;
+  if (tracker.active) { tracker.cancel(); log('Mission cancelled. Navigating direct.'); }
+};
+$('startMission').onclick = () => {
+  const m = MISSIONS.find(x => x.id === $('missionSelect').value);
+  if (!m) return;
+  tracker.start(m);
+  manualTarget = null;
+  $('navSelect').value = '';
+  log(`Mission started: ${m.name}. ${m.desc}`, 'good');
+};
+$('cancelMission').onclick = () => { if (tracker.active) { tracker.cancel(); log('Mission cancelled.'); } };
+
 // ---------- Keyboard ----------
 window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
@@ -769,6 +792,24 @@ function frame(now) {
     $('horizonPlane').style.transform = `rotate(${-snap.roll}deg) translateY(${THREE.MathUtils.clamp(snap.pitch * 2.2, -28, 28)}px)`;
     $('throttleValue').textContent = `${Math.round(throttleSetting * 100)}%`;
     $('fuelValue').textContent = `${Math.round(snap.fuel)} LB`;
+
+    const missionEvent = tracker.update(snap);
+    if (missionEvent?.type === 'leg') {
+      const next = tracker.target;
+      log(`Landed at ${missionEvent.airport.ident}. Next leg: ${next.name} (${next.ident}).`, 'good');
+    }
+    if (missionEvent?.type === 'complete') log(`Mission complete: ${missionEvent.name}!`, 'good');
+    const navTarget = tracker.active ? tracker.target : manualTarget;
+    let navText = '';
+    if (navTarget) {
+      const s = navSolution(snap, navTarget);
+      const steer = Math.abs(s.turn) < 3 ? 'ON COURSE' : `TURN ${s.turn > 0 ? 'RIGHT' : 'LEFT'} ${Math.abs(s.turn).toFixed(0)}°`;
+      navText = `NAV ${navTarget.ident} · ${s.distNm.toFixed(1)} nm · BRG ${s.brg.toFixed(0).padStart(3, '0')}° · ${steer}`;
+    }
+    if (tracker.active) {
+      navText = `MISSION ${tracker.mission.name} · leg ${tracker.index + 1}/${tracker.mission.route.length}<br>` + navText;
+    }
+    $('navInfo').innerHTML = navText;
 
     $('hud').innerHTML =
       `IAS ${snap.speed.toFixed(0)} kt · Stall ${flight.stallSpeed(flapsDown).toFixed(0)} kt<br>` +
