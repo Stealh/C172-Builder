@@ -300,9 +300,21 @@
       <h3>Pre-flight</h3>
       <div class="small" style="margin-bottom:8px;">CAMERA · Select a view above or press <kbd>C</kbd></div>
       <label class="inline">Wind from west<select id="wind"><option value="0">Calm</option><option value="5">5 kt</option><option value="10">10 kt</option><option value="16">16 kt</option></select></label><div id="check" class="small"></div>
+      <section id="starterPanel">
+        <div class="inline"><strong>Engine controls</strong><span id="engineState">COLD</span></div>
+        <div id="nextStart" role="status">Set the parking brake</div>
+        <div class="switchGrid">
+          <button class="btn small" id="parkBrake">Parking brake</button>
+          <button class="btn small" id="fuelValve">Fuel</button>
+          <button class="btn small" id="masterSwitch">Master</button>
+          <button class="btn small" id="fuelPump">Pump</button>
+          <button class="btn small" id="ignition">Ignition</button>
+          <button class="btn small primary" id="starter">Hold START · I</button>
+        </div>
+        <label>Throttle <input type="range" min="0" max="100" step="1" value="0" id="powerSlide"><output id="powerRead"></output></label>
+        <label>Mixture <input type="range" min="0" max="100" value="0" id="mixSlide"><output id="mixRead"></output></label>
+      </section>
       <div class="btn-row" style="margin-top:8px;">
-        <button class="btn small primary" id="startEngine">Start engine</button>
-        <button class="btn small" id="stopEngine">Shut down</button>
         <button class="btn small" id="resetFlight">Reset</button>
       </div>
       <div class="inline" style="margin-top:8px;"><label for="invertPitch">Invert pitch controls</label><input id="invertPitch" type="checkbox" /></div>
@@ -339,7 +351,7 @@
         <b>Installing:</b> walk to the aircraft, look at the yellow marker, and press <kbd>E</kbd>.<br>
         <b>Taking off:</b> look at an installed part and press <kbd>X</kbd>. Press <kbd>G</kbd> to put down what you carry.<br>
         <b>Order matters:</b> a part only fits once the parts it depends on are on.<br>
-        <b>Flying:</b> run the pre-flight check, start the engine, then use the keys in the Pre-flight panel.<br>        <b>Cockpit:</b> build and install the instrument panel, yoke, throttle/flap console, pedals and pilot seat. In cockpit view, click the throttle or flap lever; the yoke and pedals follow the flight keys.<br>
+        <b>Flying:</b> follow the engine prompts, hold I to crank, press R for rich at catch, release the parking brake, then use the keys in the Pre-flight panel.<br>        <b>Cockpit:</b> build and install the instrument panel, yoke, throttle/flap console, pedals and pilot seat. In cockpit view, click the throttle or flap lever; the yoke and pedals follow the flight keys.<br>
         <b>Stuck?</b> <i>Instant assemble</i> fits everything for you.
       </div>
     </div>

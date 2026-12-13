@@ -82,13 +82,38 @@ for(const deflection of [-1,1,0]){
 }
 console.log('PASS cockpit sightlines and control travel');
 
-nodes.toFly.click();tick();assert.equal(app.mode,'fly');assert(flight.startEngine().ok);tick();
+nodes.toFly.click();tick();assert.equal(app.mode,'fly');const advance=n=>{for(let i=0;i<n;i++)tick()};
+const mixture=value=>nodes.mixSlide.oninput({target:{value}});
+const hold=()=>nodes.starter.onkeydown({code:'Space',preventDefault(){}});
+const release=()=>nodes.starter.onkeyup({code:'Space'});
+hold();advance(3);release();assert(!flight.engineRunning);
+for(const id of ['parkBrake','fuelValve','masterSwitch'])nodes[id].click();
+nodes.powerSlide.oninput({target:{value:10}});
+mixture(100);nodes.fuelPump.click();advance(100);nodes.fuelPump.click();
+mixture(0);nodes.ignition.click();
+hold();advance(15);release();tick();assert(!flight.engineRunning);
+hold();advance(95);release();tick();
+assert.equal(nodes.engineState.textContent,'CATCH');
+mixture(100);tick();assert(flight.engineRunning);
+nodes.parkBrake.click();tick();
+console.log('PASS cold start, early release and mixture enrichment');
 for(let i=0;i<1800;i++){
  let s=flight.update(1/60,{pitch:flight.speedIAS>52&&flight.theta<.14?1:0,throttle:1,roll:0,yaw:0},false,0);
  if(i%300===299)console.log('t',(i+1)/60,'ias',Math.round(s.speed),'agl',Math.round(s.altitude),s.airborne,s.crashed)
 }
 assert(flight.airborne);assert(flight.altitude>10);
 nodes.toWalk.click();tick();nodes.quickFlight.click();tick();console.log('Quick flight',app.mode);
+assert.equal(nodes.engineState.textContent,'COLD');
+assert.equal(nodes.mixSlide.value,'0');
+const {Startup}=await import('app/startup.js');
+const sequence=new Startup();
+Object.assign(sequence,{brake:true,fuel:true,master:true,ignition:true,prime:1,held:true});
+for(let i=0;i<120;i++)sequence.step(.05,flight,.1,0);
+assert(!flight.engineRunning && !sequence.turning && sequence.error.includes('timed out'));
+sequence.error='';sequence.held=true;
+for(let i=0;i<32;i++)sequence.step(.05,flight,.1,0);
+sequence.step(.05,flight,.1,1);assert(flight.engineRunning);
+sequence.step(.05,flight,.1,0);assert(!flight.engineRunning);
 console.log('PASS');
 
 
@@ -135,3 +160,32 @@ for(let i=0;i<2700;i++){
  if(flight.crashed||world.hits(flight.px,flight.msl*.3048,flight.pz))throw Error('Departure impact at '+flight.pz);
 }
 assert(flight.airborne);console.log('SKH departure',flight.snapshot());
+
+// Verify the mix routing and gain transitions without requiring an audio device.
+const {EngineAudio}=await import('app/audio.js');
+function param(){
+  return {value:0,setTargetAtTime(x){assert(Number.isFinite(x));this.value=x},
+    setValueAtTime(x){this.value=x},exponentialRampToValueAtTime(x){this.value=x}};
+}
+const audioNode=()=>({connect(){},start(){},stop(){},gain:param(),frequency:param(),playbackRate:param()});
+window.AudioContext=class {
+  currentTime=0;sampleRate=44100;destination={};
+  createBuffer(){return {getChannelData:()=>new Float32Array(64)}}
+  createGain=audioNode;createBiquadFilter=audioNode;createOscillator=audioNode;createBufferSource=audioNode;
+  resume(){}
+};
+for(const supported of [true,false]){
+  const audio=new EngineAudio();
+  audio.fetchBuffer=async()=>supported?{}:null;
+  audio.click();await audio.loading;
+  audio.update(0,0,false,{pump:true,master:true});assert(audio.pump.gain.value>0);
+  audio.update(180,0,false,{turning:true,crank:.6});assert(audio.motor.gain.value>0);
+  audio.update(390,0,false,{primedStart:true});assert.equal(audio.motor.gain.value,0);
+  audio.start();audio.update(1500,.5,true,{}, {speed:50},true);
+  assert(audio.roll.gain.value>0 && audio.pulse.gain.value>0);
+  const cutoff=audio.cabin.frequency.value;
+  audio.update(2400,.9,true,{}, {speed:95,airborne:true},false);
+  assert(audio.cabin.frequency.value>cutoff && audio.air.gain.value>0 && !audio.roll.gain.value);
+  audio.stop();assert(!audio.pulse.gain.value && audio.engineGains.every(e=>!e.gain.gain.value));
+}
+console.log('PASS audio transitions and synthesized fallback');

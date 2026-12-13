@@ -1,3 +1,4 @@
+import {Startup} from './startup.js';
 import {positionKnobs} from './cockpit.js';
 import {actuate} from './airframe.js';
 // main.js
@@ -648,7 +649,7 @@ function renderWB() {
 function refreshCheck() {
   const c = asm.flightCheck();
   $('check').innerHTML = c.ok
-    ? '<span class="good">Pre-flight checks pass. Start the engine.</span>'
+    ? '<span class="good">Pre-flight checks pass. Follow the engine prompts.</span>'
     : c.problems.map(p => `<div class="bad">${p}</div>`).join('');
 }
 
@@ -715,14 +716,53 @@ $('fuel').oninput = e => { asm.fuelFraction = Number(e.target.value); renderWB()
 $('pilot').onchange = e => { asm.occupied.pilot = e.target.checked; renderWB(); saveAutomatic(); };
 $('copilot').onchange = e => { asm.occupied.copilot = e.target.checked; renderWB(); saveAutomatic(); };
 
-// ---------- Engine buttons ----------
-$('startEngine').onclick = () => {
-  if(mixtureSetting<.02)return log('Push the red mixture knob in before starting.');
-  const r = flight.startEngine();
-  if(r.ok)engineAudio.start();
-  log(r.message, r.ok ? 'good' : 'bad');
+const startup=new Startup();
+const switches=[
+  ['parkBrake','brake','Brake'],['fuelValve','fuel','Fuel','BOTH'],
+  ['masterSwitch','master','Master'],['fuelPump','pump','Pump'],['ignition','ignition','Ignition','BOTH']
+];
+for(const [id,key] of switches){
+  $(id).onclick=()=>{
+    engineAudio.click();
+    startup[key]=!startup[key];
+    startup.error='';
+    drawStarter();
+  };
+}
+function drawStarter(prompt){
+  for(const [id,key,label,on='ON'] of switches){
+    const button=$(id),text=label+' · '+(startup[key]?on:'OFF');
+    if(button.textContent!==text){
+      button.textContent=text;button.setAttribute('aria-pressed',String(startup[key]));
+    }
+  }
+  for(const [key,value] of [['mix',mixtureSetting],['power',throttleSetting]]){
+    const pct=String(Math.round(value*100));
+    if($(key+'Slide').value!==pct)$(key+'Slide').value=pct;
+    if($(key+'Read').textContent!==pct+'%')$(key+'Read').textContent=pct+'%';
+  }
+  const state=flight.engineRunning?'RUNNING':startup.primedStart?'CATCH':startup.turning?'CRANKING':startup.master?'POWERED':'COLD';
+  if($('engineState').textContent!==state)$('engineState').textContent=state;
+  if(prompt && $('nextStart').textContent!==prompt)$('nextStart').textContent=prompt;
+}
+$('powerSlide').oninput=e=>{throttleSetting=Number(e.target.value)/100};
+$('mixSlide').oninput=e=>{mixtureSetting=Number(e.target.value)/100};
+function engageStarter(){
+  if(mode!=='fly'||flight.engineRunning||startup.held)return;
+  engineAudio.click();startup.held=true;startup.error='';
+}
+function releaseStarter(){startup.held=false}
+$('starter').onpointerdown=e=>{
+  if(e.button!==0)return;
+  $('starter').setPointerCapture(e.pointerId);
+  engageStarter();
 };
-$('stopEngine').onclick = () => { flight.stopEngine(); engineAudio.stop(); log('Engine shut down.'); };
+$('starter').onlostpointercapture=$('starter').onpointerup=releaseStarter;
+$('starter').onpointercancel=()=>startup.release();
+$('starter').onkeydown=e=>{
+  if(e.code==='Space'||e.code==='Enter'){e.preventDefault();if(!e.repeat)engageStarter()}
+};
+$('starter').onkeyup=e=>{if(e.code==='Space'||e.code==='Enter')releaseStarter()};
 $('invertPitch').checked = invertedPitch;
 $('invertPitch').onchange = e => {
   invertedPitch = e.target.checked;
@@ -730,7 +770,8 @@ $('invertPitch').onchange = e => {
   log(`Pitch controls ${invertedPitch ? 'inverted' : 'normal'}.`);
 };
 function resetSortie(){
-  engineAudio.stop();engineAudio.setStall(false);flight.reset();throttleSetting=0;mixtureSetting=1;
+  engineAudio.stop();engineAudio.setStall(false);flight.reset();throttleSetting=0;mixtureSetting=0;
+  startup.reset();drawStarter('Set the parking brake');
   flapsDown=false;keys.clear();seenWarnings.clear();look.yaw=look.pitch=0;
   camera.position.set(0,4.6,641);
 }
@@ -771,6 +812,8 @@ window.addEventListener('keydown', e => {
     if (k === 'g') dropHeld();
     if (k === 'x') removeAimed();
   } else {
+    if(e.code==='KeyI')engageStarter();
+    if(e.code==='KeyR')mixtureSetting=1;
     if (k === 'f') {
       flapsDown = !flapsDown;
       engineAudio.playOneShot(flapsDown ? 'flapsDown' : 'flapsUp');
@@ -786,8 +829,9 @@ window.addEventListener('keydown', e => {
     }
   }
 });
-window.addEventListener('blur',()=>{keys.clear();leverGrab=null});
+window.addEventListener('blur',()=>{keys.clear();leverGrab=null;startup.release()});
 window.addEventListener('keyup', e => {
+  if(e.code==='KeyI')releaseStarter();
   keys.delete(e.key.toLowerCase());
   keys.delete(e.code);
 });
@@ -837,16 +881,22 @@ function frame(now) {
     const groundFt = world.heightAt(flight.px, flight.pz) / FT_M;
     const flightControls = readFlightControls();
     flight.windKt=Number($('wind').value);world.setWind(flight.windKt,flight.elapsed);
-    if(mixtureSetting<.02&&flight.engineRunning){
-      flight.stopEngine();engineAudio.stop();log('Mixture at idle cutoff.');
-    }
+    const wasRunning=flight.engineRunning;
+    if(startup.brake)flightControls.brake=1;
+    drawStarter(startup.step(dt,flight,throttleSetting,mixtureSetting));
+    if(!wasRunning&&flight.engineRunning){engineAudio.start();log('Engine running. Check oil pressure.')}
+    if(wasRunning&&!flight.engineRunning){engineAudio.stop();log('Engine stopped.')}
     const snap = flight.update(dt, { ...flightControls, throttle: throttleSetting * mixtureSetting }, flapsDown, groundFt);
     if(!snap.crashed&&world.hits(snap.px,snap.msl*FT_M,snap.pz)){
       flight.crashed=snap.crashed=true;flight.stopEngine();snap.engineRunning=false;engineAudio.stop();
       snap.warnings.push('Obstacle impact. Reset the flight.');
     }
     actuate(models,flightControls,snap,flapsDown,dt);
-    engineAudio.update(snap.rpm, snap.throttle, snap.engineRunning);
+    if(!snap.engineRunning&&!snap.crashed){
+      if(startup.primedStart)snap.rpm=390+55*Math.sin(startup.crank*31);
+      else if(startup.turning)snap.rpm=180+25*Math.sin(startup.crank*19);
+    }
+    engineAudio.update(snap.rpm,snap.throttle,snap.engineRunning,startup,snap,cameraMode==='cockpit');
     engineAudio.setStall(snap.warnings.some(w => w.startsWith('Stall')));
 
     aircraftGroup.rotation.order = 'YXZ';
@@ -1002,7 +1052,7 @@ function openMenu(open) {
   document.body.classList.toggle('home',open);
   $('menu').classList.toggle('hidden', !open);
   if (open && lock.isLocked) lock.unlock();
-  if(open&&mode==='fly'){engineAudio.update(0,0,false);engineAudio.setStall(false)}
+  if(open&&mode==='fly'){startup.release();engineAudio.update(0,0,false);engineAudio.setStall(false)}
   $('menuClose').textContent=mode==='fly'?'Resume flight':'Enter hangar';
   $('menuContinue').disabled = !saves.getItem(SAVE_KEY);
 }

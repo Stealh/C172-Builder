@@ -57,3 +57,15 @@ body.home>:not(#menu):not(#view):not(script){display:none!important}
 #locate:hover:not(:disabled){color:#0a1a1c}
 #flightAlert{display:none}
 .flying #flightAlert:not(:empty){display:block;position:fixed;left:50%;transform:translateX(-50%);bottom:146px;max-width:45vw;color:#ffdc94;background:#2c1b13ed;padding:9px 16px;font-weight:600;z-index:10;border-radius:6px;pointer-events:none}
+
+#starterPanel{margin-top:10px;padding:10px;background:#0b171d;border:1px solid #354951;border-radius:10px}
+#engineState{font:600 11px monospace;color:#7ce6ce}
+#nextStart{font-size:13px;color:#ffe1a3;margin:8px 0;min-height:32px}
+.switchGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:8px}
+.switchGrid .btn{font-size:12px;padding:8px 2px}
+.switchGrid [aria-pressed=true]{color:#86ffe0;border-color:#59b5a2;background:#163a36}
+#starter{touch-action:none;user-select:none}
+#starterPanel label{display:grid;align-items:center;grid-template-columns:62px minmax(0,1fr) 40px;font-size:12px;gap:4px}
+#starterPanel input{width:100%;accent-color:#70d8bf}
+#starterPanel #mixSlide{accent-color:#ff7264}
+#starterPanel output{text-align:right;font-variant-numeric:tabular-nums}

@@ -6,7 +6,7 @@ A browser-based Cessna workshop and flying game with 35 installable parts, anima
 
 Serve this folder with `python -m http.server 8000` and open http://localhost:8000. Alternatively, run `python tools/portable.py` and open the resulting Skyhawk.html in current desktop Edge or Chrome with hardware acceleration enabled. It is self-contained. No installation or server is needed. Browser saves are local to the browser and may change if you move or rename the HTML file.
 
-Quick flight temporarily assembles a complete aircraft. Select Start engine, hold Shift for power, and use short nose-up inputs as the game reaches about 53 indicated knots. Return to Hangar to restore your earlier build. Use P for a clearer view. Escape releases the mouse. The menu pauses play.
+Quick flight temporarily assembles a complete aircraft. Follow the engine prompts below, release the parking brake, hold Shift for power, and use short nose-up inputs as the game reaches about 53 indicated knots. Return to Hangar to restore your earlier build. Use P for a clearer view. Escape releases the mouse. The menu pauses play.
 
 ## Workshop
 
@@ -34,3 +34,15 @@ If you have the matching X-Plane 12 C172 SP installed, use the importer below fo
     python tools/import_local.py "C:\Games\X-Plane 12\Aircraft\Laminar Research\Cessna 172 SP"
 
 Run `python tools/portable.py --local` for the enhanced offline version or append `?local=1` to the served URL. Keep the converted files and generated HTML local. The converter uses this revision's OBJ8 draw ranges and neutral poses. Other versions may need updated mappings. The flight model is a simplified point-mass game with approximate masses, engine, aerodynamics and collision bounds. Scenery is procedural, including the settlements and trees. This game is not a training simulator or a real flight-planning tool.
+
+## Cold start in the game
+
+Use the Engine controls panel in Quick flight or after assembling the plane. Press Esc to free the mouse. These are simplified game controls.
+
+1. Set the parking brake, select BOTH tanks and switch the master on.
+2. Set throttle near 10% and push mixture to rich. Run the pump until the prompt says primed, then switch it off.
+3. Pull mixture to cutoff and set ignition to BOTH.
+4. Hold START or the I key. At CATCH release it and move mixture to rich within four seconds using the slider or R.
+5. Check the oil gauge and release the parking brake. Pull mixture to zero to shut down, then switch ignition and master off.
+
+Releasing early cancels cranking. After a timeout, return mixture to cutoff and retry. The audio mix changes with RPM, throttle, airspeed and camera view.
