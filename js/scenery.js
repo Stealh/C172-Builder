@@ -114,6 +114,15 @@ export function landscape(root,height,rand) {
     }
     at(95,0,.052,.25,.02,ap.runway-130,0xf5c247);
     at(148,0,.02,88,.03,395,0x98988f);
+    if(ap.home){
+      // Stand 3 lead-out, stop bar and wing clearance markings.
+      at(105,0,.062,20,.014,.22,0xffcf51);
+      at(134.3,0,.064,.22,.014,3.8,0xffcf51);
+      for(const side of [-1,1]){
+        at(136,side*7,.063,12,.014,.13,0xe8e8d8);
+        at(142,side*5.5,.063,.13,.014,3,0xe8e8d8);
+      }
+    }
     for(let i=-2;i<=2;i++){
       const v=i*68;
       at(179,v,5,30,10,49,0xc2c5bd,true);

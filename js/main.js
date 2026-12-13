@@ -1,3 +1,5 @@
+import {Career,credits,reward} from './career.js';
+import {workshop} from './workshop.js';
 import {Startup} from './startup.js';
 import {positionKnobs} from './cockpit.js';
 import {actuate} from './airframe.js';
@@ -39,6 +41,21 @@ const PLAYER_RADIUS = 0.4;
 const SAVE_KEY = 'c172-build-v2';
 
 const $ = id => document.getElementById(id);
+const career=new Career(aircraft.parts,saves);
+const desk=workshop(career,asm,refreshAccount);
+function refreshAccount(){
+  $('wallet').textContent=credits(career.cash);
+  const due=career.due(asm);
+  $('deskBtn').textContent='Parts desk'+(due.length?' · '+due.length+' due':'');
+}
+function nearDesk(){return Math.hypot(camera.position.x+14,camera.position.z-5)<2.6}
+function useComputer(){
+  if(mode!=='walk')return;
+  if(lock.isLocked)lock.unlock();
+  keys.clear();desk.open();
+}
+$('deskBtn').onclick=useComputer;
+window.addEventListener('pagehide',()=>career.save());
 const logEl = $('log');
 function log(msg, cls = '') {
   const d = document.createElement('div');
@@ -270,8 +287,9 @@ function aimedPart() {
   ray.setFromCamera(centre, camera);
   ray.far = PICK_RANGE;
   if(held)return null;
-  const hits = ray.intersectObjects([...models.values()], true);
+  const hits = ray.intersectObjects(mode==='apron'?aircraftGroup.children:[...models.values()], true);
   for (const h of hits) {
+    if(mode==='apron'&&(!h.object.visible||!asm.has(h.object.userData.partId)))continue;
     if(h.object.material?.transparent && h.object.material.opacity<.2)continue;
     const id = h.object.userData.partId;
     if (id && id !== held) return { id, distance: h.distance };
@@ -347,13 +365,21 @@ function updateHint() {
     else if (asm.has(a.id)) text = `${partById.get(a.id).name} (installed). Press X to take it off.`;
     else text = `${partById.get(a.id).name}. Press E to pick it up.`;
   }
+  if(!held&&nearDesk())text='Parts computer · E to open';
   $('hint').textContent = text;
 }
 
 // ---------- Walking in the hangar ----------
 const keys = new Set();
 
+// The centre GA stand faces west along its painted lead-out line.
+const stand={x:136,z:0,heading:270};
 function blocked(x, z) {
+  if(mode==='apron'){
+    const dx=x-stand.x,dz=z-stand.z;
+    return Math.hypot(dx,dz)>22 || (dx>-4.3&&dx<3.6&&Math.abs(dz)<.83) ||
+      (Math.abs(dx+1.6)<.52&&Math.abs(Math.abs(dz)-1.2)<.35);
+  }
   if (Math.abs(x) > hangar.halfX - 0.6 || Math.abs(z) > hangar.halfZ - 0.6) return true;
   for (const c of colliders) {
     if (x > c.min[0] - PLAYER_RADIUS && x < c.max[0] + PLAYER_RADIUS &&
@@ -424,7 +450,36 @@ document.addEventListener('pointerlockchange', () => {
   $('lookHint').classList.toggle('hidden', !active || document.pointerLockElement === renderer.domElement);
 });
 
+function board(){
+  if(mode!=='apron')return;
+  setMode('fly');setCameraMode('cockpit');
+  log('Stand 3 · Follow the yellow line west to taxiway A. Turn left for runway 36.','good');
+}
+$('board').onclick=board;
+function enterApron(){
+  camera.fov=65;camera.updateProjectionMatrix();syncYokes();
+  aircraftGroup.position.set(stand.x,AIRCRAFT_Y+.03,stand.z);
+  aircraftGroup.rotation.set(0,Math.PI/2,0,'YXZ');
+  camera.position.set(stand.x-5.8,EYE_HEIGHT,stand.z+5.2);
+  camera.lookAt(stand.x-1.6,1.26,stand.z);
+  sun.target.position.copy(aircraftGroup.position);
+  sun.position.copy(aircraftGroup.position).add(new THREE.Vector3(22,32,-26));
+  for(const id of ['cameraBar','lookHint','flightInstruments','flyPanel'])$(id).classList.add('hidden');
+  $('modeTitle').textContent='Skyhawk Field / GA stand 3';
+  $('crosshair').style.display='block';
+  models.get('propeller').getObjectByName('propDisc').visible=false;
+  models.get('propeller').getObjectByName('blades').visible=true;
+  positionKnobs(models.get('throttle_console'),0,0);
+  updateInstruments(models.get('cockpit_panel'),flight.snapshot(),{});
+}
 function setMode(m) {
+  if(mode==='fly')career.save();
+  desk.close();refreshAccount();
+  document.body.classList.toggle('apron',m==='apron');
+  $('ramp').classList.toggle('hidden',m!=='apron');
+  $('deskBtn').classList.toggle('hidden',m!=='walk');
+  $('flightAlert').textContent='';
+  if(m!=='fly')tracker.cancel();
   document.body.classList.remove('clean');
   mode = m;
   crouched=false;
@@ -438,9 +493,9 @@ function setMode(m) {
     if(quickRestore){asm.fromJSON(quickRestore);quickRestore=null;applyBuildToScene();refreshAll()}
     actuate(models,{pitch:0,roll:0,yaw:0},{airborne:true},false,30);
   }
-  if(m==='fly'){resetSortie();camera.position.set(0,4.6,641)}
+  if(m!=='walk'){resetSortie();camera.position.set(0,4.6,641)}
   sun.position.set(20,40,20);sun.target.position.set(0,0,0);
-  sun.castShadow=m==='fly';
+  sun.castShadow=m!=='walk';
   if (m === 'walk') {
     if (lock.isLocked) lock.unlock();
     hangar.root.visible = true;
@@ -487,12 +542,19 @@ function setMode(m) {
     $('crosshair').style.display = 'none';
     socketMarker.visible = false;
     refreshCheck();
+    if(m==='apron')enterApron();
   }
 }
 
 $('toWalk').onclick = () => setMode('walk');
 $('toFly').onclick = () => {
-  if(mode==='fly')return;
+  if(mode!=='walk')return;
+  if(career.due(asm).length){
+    if(quickRestore)setMode('walk');
+    useComputer();
+    $('shopNote').textContent='Departure blocked. Service or replace all due parts before flying.';
+    return;
+  }
   const errors=asm.flightCheck().problems;
   if(!asm.fuelFraction) errors.push('Fill the tanks before departure.');
   if(errors.length){
@@ -500,7 +562,7 @@ $('toFly').onclick = () => {
     if(first)selectPart(first);
     return log(errors.join(' '),'bad');
   }
-  setMode('fly');
+  setMode('apron');
 };
 
 // Click the view to capture the mouse for looking around
@@ -529,7 +591,7 @@ renderer.domElement.addEventListener('mousedown',e=>{
 });
 renderer.domElement.addEventListener('click',()=>{
   if(usedControl){usedControl=false;return;}
-  if(mode==='walk'&&!lock.isLocked)lock.lock();
+  if(mode!=='fly'&&!desk.opened&&!lock.isLocked)lock.lock();
   else if(mode==='fly'&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock();
 });
 document.addEventListener('mouseup', () => {
@@ -657,6 +719,7 @@ function refreshCheck() {
 }
 
 function refreshAll() {
+  refreshAccount();
   syncInputsFromAsm();
   renderBin();
   renderWB();
@@ -773,19 +836,21 @@ $('invertPitch').onchange = e => {
   log(`Pitch controls ${invertedPitch ? 'inverted' : 'normal'}.`);
 };
 function resetSortie(){
+  career.resetTrip();
   engineAudio.stop();engineAudio.setStall(false);flight.reset();throttleSetting=0;mixtureSetting=0;
+  Object.assign(flight,{px:stand.x,pz:stand.z,heading:stand.heading});
   startup.reset();drawStarter('Set the parking brake');
   flapsDown=false;keys.clear();seenWarnings.clear();look.yaw=look.pitch=0;
   camera.position.set(0,4.6,641);
 }
-$('resetFlight').onclick = () => { resetSortie(); log('Flight reset to the runway threshold.'); };
+$('resetFlight').onclick = () => { if(career.due(asm).length){setMode('walk');useComputer()}else setMode('apron'); };
 
 // Navigation and missions
 const tracker = new MissionTracker(airportById);
 let manualTarget = null;
 $('navSelect').add(new Option('None', ''));
 for (const ap of AIRPORTS) $('navSelect').add(new Option(`${ap.ident} · ${ap.name}`, ap.id));
-for (const m of MISSIONS) $('missionSelect').add(new Option(`${m.name} (${m.route.length} leg${m.route.length > 1 ? 's' : ''})`, m.id));
+for (const m of MISSIONS) $('missionSelect').add(new Option(`${credits(reward(m))} · ${m.name} (${m.route.length} leg${m.route.length > 1 ? 's' : ''})`, m.id));
 $('missionSelect').title = MISSIONS.map(m => `${m.name}: ${m.desc}`).join('\n');
 $('navSelect').onchange = e => {
   manualTarget = e.target.value ? airportById(e.target.value) : null;
@@ -803,16 +868,22 @@ $('cancelMission').onclick = () => { if (tracker.active) { tracker.cancel(); log
 
 // ---------- Keyboard ----------
 window.addEventListener('keydown', e => {
+  if(desk.opened){if(e.key==='Escape')desk.close();return}
   if(!$('menu').classList.contains('hidden')||e.target.matches('input[type=text],input[type=search]'))return;
   if(e.code.startsWith('Arrow'))e.preventDefault();
   const k = e.key.toLowerCase();
   keys.add(k);
   keys.add(e.code); // Physical key positions keep controls consistent on QWERTY and AZERTY.
   if (e.repeat) return;
+  if(mode==='apron'){
+    if(k==='c')crouched=!crouched;
+    if(k==='e')board();
+    return;
+  }
   if(k==='p')$('togglePanels').click();
   if (mode === 'walk') {
     if (k === 'c') crouched=!crouched;
-    if (k === 'e') interactE();
+    if (k === 'e') {if(!held&&nearDesk())useComputer();else interactE()}
     if (k === 'g') dropHeld();
     if (k === 'x') removeAimed();
   } else {
@@ -871,8 +942,13 @@ function frame(now) {
     renderer.render(showcase,showcaseCamera);return;
   }
 
-  if (mode === 'walk') {
-    moveWalk(dt);
+  if(mode==='apron'){
+    moveWalk(dt);world.sky.position.copy(camera.position);
+    aircraftGroup.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+    const hit=aimedPart();
+    $('inspect').textContent=hit?partById.get(hit.id).name+' · '+Math.floor(career.quote(hit.id).life)+'% condition':'Approach and aim at a part to inspect it';
+  } else if (mode === 'walk') {
+    if(!desk.opened)moveWalk(dt);
     updateRig();
     updateHint();
     socketMarker.visible = !!held;
@@ -899,6 +975,10 @@ function frame(now) {
     if(!snap.engineRunning&&!snap.crashed){
       if(startup.primedStart)snap.rpm=390+55*Math.sin(startup.crank*31);
       else if(startup.turning)snap.rpm=180+25*Math.sin(startup.crank*19);
+    }
+    if(career.update(dt,snap,asm,flightControls.brake)){
+      log('Maintenance due before next departure. Visit the parts desk.','bad');
+      refreshAccount();
     }
     engineAudio.update(snap.rpm,snap.throttle,snap.engineRunning,startup,snap,cameraMode==='cockpit');
     engineAudio.setStall(snap.warnings.some(w => w.startsWith('Stall')));
@@ -989,7 +1069,11 @@ function frame(now) {
       const next = tracker.target;
       log(`Landed at ${missionEvent.airport.ident}. Next leg: ${next.name} (${next.ident}).`, 'good');
     }
-    if (missionEvent?.type === 'complete') log(`Mission complete: ${missionEvent.name}!`, 'good');
+    if(missionEvent?.type==='complete'){
+      const pay=career.complete(missionEvent.mission);
+      refreshAccount();
+      log('Mission complete · '+missionEvent.name+' · +'+credits(pay),'good');
+    }
     const navTarget = tracker.active ? tracker.target : manualTarget;
     let navText = '';
     if (navTarget) {
@@ -1057,7 +1141,7 @@ function openMenu(open) {
   $('menu').classList.toggle('hidden', !open);
   if (open && lock.isLocked) lock.unlock();
   if(open&&mode==='fly'){startup.release();engineAudio.update(0,0,false);engineAudio.setStall(false)}
-  $('menuClose').textContent=mode==='fly'?'Resume flight':'Enter hangar';
+  $('menuClose').textContent=mode==='apron'?'Resume walkaround':mode==='fly'?'Resume flight':'Enter hangar';
   $('menuContinue').disabled = !saves.getItem(SAVE_KEY);
 }
 $('togglePanels').onclick=()=>document.body.classList.toggle('clean');

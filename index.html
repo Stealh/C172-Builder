@@ -231,10 +231,24 @@
       <button class="tab active" id="toWalk">Hangar</button>
       <button class="tab" id="toFly">Pre-flight &amp; fly</button>
     </div>
+    <button class="btn" id="deskBtn">Parts desk</button><span id="wallet"></span>
     <div id="modeTitle"></div>
     <button class="btn" id="togglePanels">Panels · P</button><button class="btn" id="menuBtn">Menu</button>
   </div>
 
+  <section id="workshop" class="hidden" role="dialog" aria-modal="true" aria-label="Parts desk">
+    <article>
+      <header><h2>Parts desk</h2><strong id="funds"></strong><button class="btn" id="closeShop">Close · Esc</button></header>
+      <input id="partSearch" type="search" placeholder="Search parts or categories" aria-label="Search parts">
+      <p>Service at 30% or below. Replace at 10% or after three services. Prices include fitting.</p>
+      <div id="catalogScroll"><table><thead><tr><th>Part</th><th>Condition</th><th>Services</th><th>Service</th><th>Replace</th></tr></thead><tbody id="catalog"></tbody></table></div>
+      <p id="shopNote" role="status"></p>
+    </article>
+  </section>
+  <div id="ramp" class="hidden"><strong>GA apron · Walkaround</strong>
+    <div>Click to look · WASD move · C crouch · Esc release</div>
+    <div id="inspect"></div><button class="btn primary" id="board">Board aircraft · E</button>
+  </div>
   <div id="hintBar"><span id="hint">Click the view to look around.</span></div>
   <div id="cameraBar" class="hidden" aria-label="Camera view controls">
     <button class="btn small active" data-camera="chase">Chase</button>

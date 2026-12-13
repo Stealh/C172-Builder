@@ -108,6 +108,21 @@ export function buildHangar() {
   }
   bench(-14, -8, -2);
   bench(-14, 2, 8);
+  // Parts desk on the left workbench, facing the hangar aisle.
+  const graphite=std(0x171f25),screen=document.createElement('canvas');
+  screen.width=512;screen.height=288;
+  const ctx=screen.getContext('2d');
+  ctx.fillStyle='#102934';ctx.fillRect(0,0,512,288);
+  ctx.fillStyle='#73eaca';ctx.font='bold 30px sans-serif';ctx.fillText('SKYHAWK   /   SERVICE',30,56);
+  ctx.fillStyle='white';ctx.font='bold 48px sans-serif';ctx.fillText('Parts desk',30,140);
+  ctx.font='30px sans-serif';ctx.fillText('[ E ]   Open catalog',30,230);
+  const texture=new THREE.CanvasTexture(screen);texture.colorSpace=THREE.SRGBColorSpace;
+  add(box(.4,.04,.5,graphite,-14,1.015,5));
+  add(box(.06,.32,.09,graphite,-14,1.17,5));
+  add(box(.085,.56,.96,graphite,-14,1.48,5));
+  add(box(.01,.515,.915,new THREE.MeshBasicMaterial({map:texture}),-13.952,1.48,5));
+  add(box(.2,.028,.54,graphite,-13.65,1.012,5));
+  for(let i=0;i<4;i++)add(box(.027,.009,.49,std(0x52646a),-13.72+i*.045,1.03,5));
 
   // Tool chests (drawers face the room)
   function chest(x, z) {

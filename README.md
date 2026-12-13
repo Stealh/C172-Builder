@@ -6,7 +6,7 @@ A browser-based Cessna workshop and flying game with 35 installable parts, anima
 
 Serve this folder with `python -m http.server 8000` and open http://localhost:8000. Alternatively, run `python tools/portable.py` and open the resulting Skyhawk.html in current desktop Edge or Chrome with hardware acceleration enabled. It is self-contained. No installation or server is needed. Browser saves are local to the browser and may change if you move or rename the HTML file.
 
-Quick flight temporarily assembles a complete aircraft. Follow the engine prompts below, release the parking brake, hold Shift for power, and use short nose-up inputs as the game reaches about 53 indicated knots. Return to Hangar to restore your earlier build. Use P for a clearer view. Escape releases the mouse. The menu pauses play.
+Quick flight temporarily assembles a complete aircraft. Both flight buttons open the GA walkaround. Board, start the engine, then taxi to the runway before taking off. Return to Hangar to restore your earlier build. Use P for a clearer view. Escape releases the mouse. The menu pauses play.
 
 ## Workshop
 
@@ -46,3 +46,15 @@ Use the Engine controls panel in Quick flight or after assembling the plane. Pre
 5. Check the oil gauge and release the parking brake. Pull mixture to zero to shut down, then switch ignition and master off.
 
 Releasing early cancels cranking. After a timeout, return mixture to cutoff and retry. The audio mix changes with RPM, throttle, airspeed and camera view.
+
+## GA apron and parts desk
+
+Start at stand 3 at Skyhawk Field. Click to look around, move with WASD, toggle crouch with C and aim at nearby parts to see condition. Press E or select Board to enter the cockpit. The yellow line leads west to the parallel taxiway. Turn left and use the connector at the south end for runway 36.
+
+From the hangar, press E near the computer on the left bench or open Parts desk from the top bar. Search by category or part name. Select a service or replacement price to review and confirm the charge. Replacement includes installation on fitted parts.
+
+The account starts at 7,500 game credits. Select a mission to see its reward. Finish each leg in order by slowing to 45 knots or less on the destination runway. Only the final leg pays. A crash or return to the hangar cancels the mission.
+
+Parts wear at accelerated rates during use. Starts, high power, braking, landings and impacts add wear. At 30% condition or lower the part must be serviced before the next departure. Each service reduces maximum condition by five points. At 10% or lower, or once three services have been used, the next required work is replacement. Required work can take the balance below zero. Future earnings pay it down.
+
+The account and condition are shared by all builds and Quick flight in this browser. Resetting the aircraft does not erase wear or earnings. Quick flight restores the previous assembly when you return to the hangar.

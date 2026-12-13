@@ -15,7 +15,7 @@ document.body=new Elem();
 registerHooks({resolve(id,c,next){return imports[id]?{shortCircuit:true,url:'test:'+id}:next(id,c)},load(url,c,next){
  if(!url.startsWith('test:'))return next(url,c);
  let source=Buffer.from(imports[url.slice(5)].split(',')[1],'base64').toString();
- if(url==='test:app/main.js')source=source.replace('new THREE.WebGLRenderer({ antialias: true })','({domElement:document.createElement(),shadowMap:{},setPixelRatio(){},setSize(){},render(){}})')+'\nexport {asm,flight,models,world,changePart,aircraft,holdPart,dropHeld,aircraftGroup,mode};';
+ if(url==='test:app/main.js')source=source.replace('new THREE.WebGLRenderer({ antialias: true })','({domElement:document.createElement(),shadowMap:{},setPixelRatio(){},setSize(){},render(){}})')+'\nexport {asm,flight,models,world,changePart,aircraft,holdPart,dropHeld,aircraftGroup,mode,career,tracker};';
  if(url==='test:app/models.js')source=source.replace('new THREE.TextureLoader()','{loadAsync:()=>new THREE.Texture()}');
  return {shortCircuit:true,format:'module',source}
 }});
@@ -82,7 +82,10 @@ for(const deflection of [-1,1,0]){
 }
 console.log('PASS cockpit sightlines and control travel');
 
-nodes.toFly.click();tick();assert.equal(app.mode,'fly');const advance=n=>{for(let i=0;i<n;i++)tick()};
+nodes.toFly.click();tick();assert.equal(app.mode,'apron');
+assert.equal(flight.px,136);assert.equal(flight.heading,270);
+assert(!world.hits(flight.px,0,flight.pz));assert(Math.abs(world.heightAt(136,0))<.01);
+nodes.board.click();tick();assert.equal(app.mode,'fly');const advance=n=>{for(let i=0;i<n;i++)tick()};
 const mixture=value=>nodes.mixSlide.oninput({target:{value}});
 const hold=()=>nodes.starter.onkeydown({code:'Space',preventDefault(){}});
 const release=()=>nodes.starter.onkeyup({code:'Space'});
@@ -119,7 +122,7 @@ console.log('PASS');
 
 nodes.toWalk.click();nodes.reset.click();
 changePart(aircraft.parts[0]);const previous=asm.toJSON();
-nodes.quickFlight.click();tick();assert.equal(app.mode,'fly');nodes.toWalk.click();tick();
+nodes.quickFlight.click();tick();assert.equal(app.mode,'apron');nodes.board.click();assert.equal(app.mode,'fly');nodes.toWalk.click();tick();
 assert.deepEqual(asm.toJSON(),previous);
 asm.fromJSON({installed:['wheels','magnetos','bad','fuel_lines','fuselage'],fuelFraction:3,occupied:{copilot:true}});
 assert.deepEqual([...asm.installed],['fuselage']);assert(!asm.occupied.copilot);assert.equal(asm.fuelFraction,1);
@@ -152,7 +155,7 @@ flight.update(.03,ctrl,false,0);assert(flight.crashed);assert(!flight.engineRunn
 console.log('PASS save, dependencies, runway profile, wind, fuel, flap travel, hard landing');
 
 
-nodes.toWalk.click();nodes.quickFlight.click();assert(flight.startEngine().ok);
+nodes.toWalk.click();nodes.quickFlight.click();nodes.board.click();flight.reset();assert(flight.startEngine().ok);
 flight.windKt=0;
 for(let i=0;i<2700;i++){
  const y=world.heightAt(flight.px,flight.pz)/.3048;
@@ -189,3 +192,50 @@ for(const supported of [true,false]){
   audio.stop();assert(!audio.pulse.gain.value && audio.engineGains.every(e=>!e.gain.gain.value));
 }
 console.log('PASS audio transitions and synthesized fallback');
+
+// Exercise the desk, persistent grounding and a full mission payout via the game loop.
+nodes.toWalk.click();nodes.quickFlight.click();tick();nodes.toWalk.click();
+const {career,tracker}=app;
+const {Career,reward}=await import('app/career.js');
+const {MISSIONS}=await import('app/airports.js');
+const {MissionTracker}=await import('app/missions.js');
+const db=new Map(),storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
+const test=new Career(aircraft.parts,storage);
+const equipped={has:id=>id!=='antenna'};
+const cruise={airborne:true,engineRunning:true,speed:95,throttle:.85,vs:-450};
+for(let i=0;i<60;i++)test.update(60,cruise,equipped,false);
+assert(test.quote('oil_system').life<50);
+assert.equal(test.quote('antenna').life,100);
+const tyres=test.quote('wheels').life;
+test.update(.05,{...cruise,airborne:false},equipped,true);
+assert(tyres-test.quote('wheels').life>4);
+for(let i=1;i<=3;i++){
+  test.items.get('wheels').life=25;
+  assert(test.maintain('wheels',false));assert.equal(test.quote('wheels').life,100-i*5);
+  assert(!test.maintain('wheels',false));
+}
+test.items.get('wheels').life=20;test.cash=0;
+assert(!test.maintain('wheels',false));assert(test.maintain('wheels',true));
+const restored=new Career(aircraft.parts,storage);
+assert.equal(restored.cash,-340);assert.equal(restored.quote('wheels').life,100);
+assert.equal(restored.quote('wheels').services,0);
+const cancelled=new MissionTracker(id=>AIRPORTS.find(a=>a.id===id));
+cancelled.start(MISSIONS[0]);cancelled.update(cruise);
+assert.equal(cancelled.update({crashed:true,px:2700,pz:-2300,speed:0}),null);
+assert(!cancelled.active);
+career.items.get('engine').life=8;
+nodes.quickFlight.click();tick();assert.equal(app.mode,'walk');
+assert(nodes.catalog.innerHTML.includes('engine'));
+const funds=career.cash;
+nodes.catalog.onclick({target:{dataset:{part:'engine',job:'replace'}}});
+assert.equal(career.cash,funds-career.quote('engine').price);
+nodes.closeShop.click();nodes.quickFlight.click();tick();assert.equal(app.mode,'apron');
+for(let x=95;x<=136;x++)assert(!world.hits(x,0,0));
+nodes.board.click();tick();
+const beforePay=career.cash;
+tracker.start(MISSIONS[0]);tracker.update(cruise);
+const dest=AIRPORTS.find(a=>a.id==='LKS');
+Object.assign(flight,{px:dest.x,pz:dest.z,msl:dest.elevFt,groundFt:dest.elevFt});
+tick();tick();assert.equal(career.cash,beforePay+reward(MISSIONS[0]));
+assert.equal(new Career(aircraft.parts,window.localStorage).cash,career.cash);
+console.log('PASS apron, wear, repair limits, replacement, grounding, saved account and single mission payout');

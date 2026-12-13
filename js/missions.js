@@ -42,19 +42,22 @@ export class MissionTracker {
   // Returns null, { type: 'leg', airport } when a leg is landed, or { type: 'complete', name }.
   update(snap) {
     if (!this.mission) return null;
+    if(snap.crashed){this.cancel();return null}
     if (snap.airborne) { this.wasAirborne = true; return null; }
     if (!this.wasAirborne) return null;
     const t = this.target;
     if (!t) return null;
-    const dist = Math.hypot(snap.px - t.x, snap.pz - t.z);
-    if (dist > t.runway / 2 + 150 || snap.speed > 45) return null;
+    const a=t.heading*Math.PI/180,dx=snap.px-t.x,dz=snap.pz-t.z;
+    const cross=dx*Math.cos(a)+dz*Math.sin(a);
+    const along=dx*Math.sin(a)-dz*Math.cos(a);
+    if(Math.abs(cross)>25||Math.abs(along)>t.runway/2+15||snap.speed>45)return null;
     this.wasAirborne = false;
     const landedAt = t;
     this.index++;
     if (this.index >= this.mission.route.length) {
-      const name = this.mission.name;
+      const mission=this.mission,name=mission.name;
       this.mission = null;
-      return { type: 'complete', name };
+      return { type: 'complete', name, mission };
     }
     return { type: 'leg', airport: landedAt };
   }
