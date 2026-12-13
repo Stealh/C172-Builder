@@ -4,6 +4,7 @@
 // Units are metres. The nose points toward -z, the tail toward +z, the right wing is +x.
 
 import * as THREE from 'three';
+import { buildDials } from './instruments.js';
 
 const PAINT = 0xf3f3ef;
 const BLUE = 0x1f4e8c;
@@ -378,35 +379,7 @@ const BUILDERS = {
     const panel = group(new THREE.Mesh(panelGeo, std(0x34383d, 0.72, 0.32)));
     panel.name = 'cockpitPanel';
     panel.scale.setScalar(0.24);
-    const dial = (x, y, name, label) => {
-      const g = group(); g.position.set(x, y, 0.078);
-      g.add(cyl(0.092, 0.092, 0.018, std(0x101820, 0.38, 0.35), 0, 0, 0, 'z', 28));
-      g.add(new THREE.Mesh(new THREE.TorusGeometry(0.096, 0.009, 8, 28), std(0xb7bdc3, 0.3, 0.75)));
-      const face = new THREE.Mesh(new THREE.CircleGeometry(0.079, 28), std(0xd8dedf, 0.65, 0.05)); face.position.z = 0.011; g.add(face);
-      for (let i = 0; i < 9; i++) { const angle = -Math.PI * 0.82 + i * (Math.PI * 1.64 / 8); const tick = box(0.006, 0.018, 0.003, std(0x202326)); tick.position.set(Math.sin(angle) * 0.064, Math.cos(angle) * 0.064, 0.014); tick.rotation.z = -angle; g.add(tick); }
-      if (name === 'attitude') {
-        const horizon = group(); horizon.name = 'gyroHorizon'; horizon.position.z = 0.016;
-        horizon.add(box(0.115, 0.055, 0.002, std(0x397fa8), 0, 0.028, 0));
-        horizon.add(box(0.115, 0.055, 0.002, std(0x916b43), 0, -0.028, 0));
-        horizon.add(box(0.12, 0.004, 0.003, std(0xf1d27b), 0, 0, 0.002));
-        g.add(horizon);
-      }
-      const needle = box(0.006, 0.056, 0.006, std(0xc7352d, 0.4, 0.2)); needle.position.set(0, 0.027, 0.024); needle.name = 'needle_' + name; g.add(needle);
-      if (name === 'altitude') {
-        const thousand = box(0.008, 0.043, 0.005, std(0x263746, 0.4, 0.3)); thousand.position.set(0, 0.021, 0.022); thousand.name = 'needle_altitudeThousands'; g.add(thousand);
-        const tenThousand = box(0.009, 0.031, 0.004, std(0x263746, 0.4, 0.3)); tenThousand.position.set(0, 0.015, 0.020); tenThousand.name = 'needle_altitudeTenThousands'; g.add(tenThousand);
-      }
-      const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 64;
-      const ctx = canvas.getContext('2d'); ctx.fillStyle = '#202a32'; ctx.fillRect(0,0,256,64);
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 34px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label,128,33);
-      const texture = new THREE.CanvasTexture(canvas);
-      const labelMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.105,0.026), new THREE.MeshBasicMaterial({map:texture, transparent:false}));
-      labelMesh.position.set(0,-0.058,0.026); g.add(labelMesh);
-      g.add(cyl(0.012, 0.012, 0.009, std(0x25292e), 0, 0, 0.029, 'z', 12)); panel.add(g);
-    };
-    dial(-0.38, 0.12, 'airspeed', 'KNOTS'); dial(-0.13, 0.12, 'attitude', 'GYRO'); dial(0.13, 0.12, 'altitude', 'ALT');
-    dial(0.38, 0.12, 'verticalSpeed', 'VSI'); dial(-0.25, -0.15, 'heading', 'DG');
-    dial(0.0, -0.15, 'turn', 'TURN'); dial(0.25, -0.15, 'engine', 'RPM');
+    buildDials(panel);
     return panel;
   },
   control_yoke: () => {

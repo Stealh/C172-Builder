@@ -10,6 +10,7 @@ import { Flight } from './flight.js';
 import { buildPartModel, loadAirframe } from './models.js';
 import { buildHangar } from './hangar.js';
 import { buildWorld } from './world.js';
+import { updateInstruments } from './instruments.js';
 import { FT_M } from './flight.js';
 import { EngineAudio } from './audio.js';
 
@@ -704,26 +705,7 @@ function frame(now) {
       if (rightPedal) rightPedal.rotation.x = -flightControls.yaw * 0.22;
     }
     const panel = models.get('cockpit_panel');
-    if (panel) {
-      const needle = (name, value) => { const n = panel.getObjectByName('needle_' + name); if (n) n.rotation.z = value; };
-      needle('airspeed', -2.35 + THREE.MathUtils.clamp(snap.speed / 160, 0, 1) * 4.7);
-      needle('attitude', -THREE.MathUtils.clamp(snap.pitch / 30, -1, 1) * 1.8);
-      const gyro = panel.getObjectByName('gyroHorizon');
-      if (gyro) {
-        gyro.rotation.z = -THREE.MathUtils.degToRad(snap.roll);
-        gyro.position.y = 0.12 - THREE.MathUtils.clamp(snap.pitch / 30, -1, 1) * 0.025;
-      }
-      // Analog gauges track the same live flight snapshot as the digital flight strip.
-      // Altimeter has the standard 100-ft, 1,000-ft and 10,000-ft hands.
-      needle('altitude', (snap.msl / 1000) * Math.PI * 2);
-      needle('altitudeThousands', (snap.msl / 10000) * Math.PI * 2);
-      needle('altitudeTenThousands', (snap.msl / 100000) * Math.PI * 2);
-      needle('verticalSpeed', THREE.MathUtils.clamp(snap.vs / 2000, -1, 1) * 2.2);
-      needle('heading', -THREE.MathUtils.degToRad(snap.heading));
-      needle('turn', THREE.MathUtils.clamp(snap.roll / 45, -1, 1) * 1.5);
-      // Tachometer: 0–3,000 RPM scale, driven by the live engine RPM.
-      needle('engine', -2.35 + THREE.MathUtils.clamp(snap.rpm / 3000, 0, 1) * 4.7);
-    }
+    if (panel) updateInstruments(panel, snap, { dt, throttle: throttleSetting, yaw: flightControls.yaw, oilOk: flight.oilOk });
 
     const fwd = new THREE.Vector3(0, 0, -1).applyEuler(aircraftGroup.rotation);
     if (cameraMode === 'chase') {
@@ -735,7 +717,8 @@ function frame(now) {
     } else if (cameraMode === 'cockpit') {
       const pos = aircraftGroup.position.clone().add(new THREE.Vector3(-0.24, -0.38, -1.85).applyEuler(aircraftGroup.rotation));
       camera.position.copy(pos);
-      camera.lookAt(pos.clone().add(fwd));
+      // Look slightly down so the instrument panel sits in the lower middle of the view
+      camera.lookAt(pos.clone().add(fwd).add(new THREE.Vector3(0, -0.27, 0)));
     } else {
       const horizontalRadius = orbitRadius * Math.cos(orbitPitch);
       camera.position.set(
@@ -749,6 +732,7 @@ function frame(now) {
       camera.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(look.pitch, look.yaw, 0, 'YXZ')));
     }
 
+    $('flightInstruments').classList.toggle('hidden', cameraMode === 'cockpit');
     $('iasValue').textContent = snap.speed.toFixed(0);
     $('iasSub').textContent = `STALL ${flight.stallSpeed(flapsDown).toFixed(0)} KT`;
     $('altValue').textContent = Math.round(snap.altitude).toLocaleString('en-US');
