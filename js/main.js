@@ -461,6 +461,7 @@ renderer.domElement.addEventListener('click', () => {
     }
     if (node?.name === 'flapLever') {
       flapsDown = !flapsDown;
+      engineAudio.playOneShot(flapsDown ? 'flapsDown' : 'flapsUp');
       log(`Flaps ${flapsDown ? 'down' : 'up'}.`);
       return;
     }
@@ -621,6 +622,7 @@ window.addEventListener('keydown', e => {
   } else {
     if (k === 'f') {
       flapsDown = !flapsDown;
+      engineAudio.playOneShot(flapsDown ? 'flapsDown' : 'flapsUp');
       log(`Flaps ${flapsDown ? 'down' : 'up'}.`);
     }
     if (k === 'c') {
@@ -674,6 +676,7 @@ function frame(now) {
     const flightControls = readFlightControls();
     const snap = flight.update(dt, { ...flightControls, throttle: throttleSetting * mixtureSetting }, flapsDown, groundFt);
     engineAudio.update(snap.rpm, snap.throttle, snap.engineRunning);
+    engineAudio.setStall(snap.warnings.some(w => w.startsWith('Stall')));
 
     aircraftGroup.rotation.order = 'YXZ';
     aircraftGroup.position.set(snap.px, AIRCRAFT_Y + snap.msl * FT_M, snap.pz);
