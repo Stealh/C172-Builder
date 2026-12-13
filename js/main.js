@@ -673,10 +673,13 @@ function frame(now) {
     if (prop && snap.engineRunning) prop.rotation.z += dt * (30 + 60 * snap.throttle);
 
     // Physical cockpit controls mirror the live flight inputs.
-    const yokePivot = models.get('control_yoke')?.getObjectByName('yokePivot');
-    if (yokePivot) {
-      yokePivot.rotation.x = -flightControls.pitch * 0.22;
-      yokePivot.rotation.z = -flightControls.roll * 0.34;
+    const yokeModel = models.get('control_yoke');
+    for (const pivotName of ['yokePivot', 'yokePivotCopilot']) {
+      const yokePivot = yokeModel?.getObjectByName(pivotName);
+      if (yokePivot) {
+        yokePivot.rotation.x = -flightControls.pitch * 0.22;
+        yokePivot.rotation.z = -flightControls.roll * 0.34;
+      }
     }
     const throttleLever = models.get('throttle_console')?.getObjectByName('throttleLever');
     if (throttleLever) throttleLever.rotation.x = -0.15 - throttleSetting * 0.75;
