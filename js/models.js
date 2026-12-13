@@ -385,6 +385,10 @@ const BUILDERS = {
       const face = new THREE.Mesh(new THREE.CircleGeometry(0.079, 28), std(0xd8dedf, 0.65, 0.05)); face.position.z = 0.011; g.add(face);
       for (let i = 0; i < 9; i++) { const angle = -Math.PI * 0.82 + i * (Math.PI * 1.64 / 8); const tick = box(0.006, 0.018, 0.003, std(0x202326)); tick.position.set(Math.sin(angle) * 0.064, Math.cos(angle) * 0.064, 0.014); tick.rotation.z = -angle; g.add(tick); }
       const needle = box(0.006, 0.056, 0.006, std(0xc7352d, 0.4, 0.2)); needle.position.set(0, 0.027, 0.02); needle.name = 'needle_' + name; g.add(needle);
+      if (name === 'altitude') {
+        const thousand = box(0.008, 0.043, 0.005, std(0x263746, 0.4, 0.3)); thousand.position.set(0, 0.021, 0.018); thousand.name = 'needle_altitudeThousands'; g.add(thousand);
+        const tenThousand = box(0.009, 0.031, 0.004, std(0x263746, 0.4, 0.3)); tenThousand.position.set(0, 0.015, 0.016); tenThousand.name = 'needle_altitudeTenThousands'; g.add(tenThousand);
+      }
       g.add(cyl(0.012, 0.012, 0.009, std(0x25292e), 0, 0, 0.022, 'z', 12)); panel.add(g);
     };
     dial(-0.38, 0.12, 'airspeed'); dial(-0.13, 0.12, 'attitude'); dial(0.13, 0.12, 'altitude'); dial(0.38, 0.12, 'verticalSpeed');

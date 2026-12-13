@@ -697,11 +697,15 @@ function frame(now) {
       const needle = (name, value) => { const n = panel.getObjectByName('needle_' + name); if (n) n.rotation.z = value; };
       needle('airspeed', -2.35 + THREE.MathUtils.clamp(snap.speed / 160, 0, 1) * 4.7);
       needle('attitude', -THREE.MathUtils.clamp(snap.pitch / 30, -1, 1) * 1.8);
-      needle('altitude', (snap.msl % 1000) / 1000 * Math.PI * 2);
+      // Analog gauges track the same live flight snapshot as the digital flight strip.
+      // Altimeter has the standard 100-ft, 1,000-ft and 10,000-ft hands.
+      needle('altitude', (snap.msl / 1000) * Math.PI * 2);
+      needle('altitudeThousands', (snap.msl / 10000) * Math.PI * 2);
+      needle('altitudeTenThousands', (snap.msl / 100000) * Math.PI * 2);
       needle('verticalSpeed', THREE.MathUtils.clamp(snap.vs / 2000, -1, 1) * 2.2);
       needle('heading', -THREE.MathUtils.degToRad(snap.heading));
       needle('turn', THREE.MathUtils.clamp(snap.roll / 45, -1, 1) * 1.5);
-      needle('engine', throttleSetting * 2.2 - 1.1);
+      needle('engine', THREE.MathUtils.clamp((snap.rpm - 600) / 2000, 0, 1) * 4.7 - 2.35);
     }
 
     const fwd = new THREE.Vector3(0, 0, -1).applyEuler(aircraftGroup.rotation);
