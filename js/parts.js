@@ -109,13 +109,13 @@ export const C172 = {
 
     // ---------- Cockpit ----------
     { id: 'cockpit_panel', name: 'Instrument panel', cat: 'Cockpit', weight: 35, arm: 28,
-      requires: ['fuselage'], pos: [0, -0.82, -2.72], size: [1.5, 0.58, 0.14], color: 0x34383d,
+      requires: ['fuselage'], pos: [0, -0.92, -2.72], size: [1.5, 0.58, 0.14], color: 0x34383d,
       desc: 'Main instrument panel with live airspeed, altitude, vertical speed and heading gauges.' },
     { id: 'control_yoke', name: 'Control yoke and column', cat: 'Cockpit', weight: 8, arm: 34,
-      requires: ['cockpit_panel'], pos: [0, -0.98, -2.38], size: [0.55, 0.55, 0.35], color: 0x202326,
+      requires: ['cockpit_panel'], pos: [0, -1.02, -2.38], size: [0.55, 0.55, 0.35], color: 0x202326,
       desc: 'Moves with pitch and roll inputs while flying.' },
     { id: 'throttle_console', name: 'Throttle and flap console', cat: 'Cockpit', weight: 6, arm: 38,
-      requires: ['cockpit_panel'], pos: [0.32, -0.96, -2.05], size: [0.36, 0.18, 0.48], color: 0x25282b,
+      requires: ['cockpit_panel'], pos: [0, -0.96, -2.05], size: [0.36, 0.18, 0.48], color: 0x25282b,
       desc: 'Throttle and flap levers move with the flight controls.' },
     { id: 'rudder_pedals', name: 'Rudder pedals', cat: 'Cockpit', weight: 5, arm: 42,
       requires: ['fuselage'], pos: [0, -1.22, -2.05], size: [0.72, 0.16, 0.3], color: 0x777777,

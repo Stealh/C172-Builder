@@ -360,7 +360,7 @@ const BUILDERS = {
   cockpit_panel: () => {
     // Compact rounded instrument binnacle with softened edges.
     const shape = new THREE.Shape();
-    const w = 1.18, h = 0.52, r = 0.11;
+    const w = 1.05, h = 0.50, r = 0.11;
     shape.moveTo(-w / 2 + r, -h / 2);
     shape.lineTo(w / 2 - r, -h / 2);
     shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
@@ -395,33 +395,35 @@ const BUILDERS = {
     const root = group();
     const columnMat = std(0x626970, 0.42, 0.68);
     const yokeMat = std(0x202326, 0.5, 0.18);
-    // The column visibly runs forward/up to a mounting socket on the underside of the panel.
-    root.add(rod([0, 0.08, -0.34], [0, 0.10, -0.27], 0.052, std(0x34383d, 0.65, 0.25)));
-    root.add(cyl(0.065, 0.065, 0.035, std(0x181b1e, 0.55, 0.35), 0, 0.095, -0.27, 'z', 20));
-    root.add(rod([0, 0.085, -0.25], [0, 0.035, -0.035], 0.027, columnMat));
-    root.add(rod([0, 0.035, -0.035], [0, -0.035, 0.025], 0.032, columnMat));
-    const pivot = group(); pivot.name = 'yokePivot';
-    // Cessna 172 control wheel: broad horizontal centre bar, swept-up handgrips,
-    // and a short central bridge. This is an open control yoke, not a circular wheel.
-    const path = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.25, 0.10, 0),
-      new THREE.Vector3(-0.23, 0.015, 0),
-      new THREE.Vector3(-0.16, -0.015, 0),
-      new THREE.Vector3(0, -0.025, 0),
-      new THREE.Vector3(0.16, -0.015, 0),
-      new THREE.Vector3(0.23, 0.015, 0),
-      new THREE.Vector3(0.25, 0.10, 0),
-    ]);
-    pivot.add(new THREE.Mesh(new THREE.TubeGeometry(path, 32, 0.024, 10, false), yokeMat));
-    pivot.add(rod([-0.25, 0.10, 0], [-0.29, 0.18, 0.015], 0.027, yokeMat));
-    pivot.add(rod([0.25, 0.10, 0], [0.29, 0.18, 0.015], 0.027, yokeMat));
-    pivot.add(rod([-0.29, 0.18, 0.015], [-0.29, 0.27, 0.015], 0.032, std(0x17191b, 0.88, 0.02)));
-    pivot.add(rod([0.29, 0.18, 0.015], [0.29, 0.27, 0.015], 0.032, std(0x17191b, 0.88, 0.02)));
-    pivot.add(box(0.105, 0.075, 0.055, std(0x343a40, 0.5, 0.5), 0, -0.005, -0.006));
-    pivot.add(box(0.055, 0.035, 0.035, std(0xb7bdc3, 0.35, 0.7), 0, -0.005, 0.026));
-    pivot.position.set(0, -0.015, 0.025);
-    pivot.scale.setScalar(0.82);
-    root.add(pivot);
+    const buildYoke = (x, pivotName) => {
+      const assembly = group();
+      // Individual control column and panel mounting socket for each seat.
+      assembly.add(rod([x, 0.08, -0.34], [x, 0.10, -0.27], 0.052, std(0x34383d, 0.65, 0.25)));
+      assembly.add(cyl(0.065, 0.065, 0.035, std(0x181b1e, 0.55, 0.35), x, 0.095, -0.27, 'z', 20));
+      assembly.add(rod([x, 0.085, -0.25], [x, 0.035, -0.035], 0.027, columnMat));
+      assembly.add(rod([x, 0.035, -0.035], [x, -0.035, 0.025], 0.032, columnMat));
+      const pivot = group(); pivot.name = pivotName;
+      // Open Cessna control yoke with swept arms, upright handgrips and a centre hub.
+      const path = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.25, 0.10, 0), new THREE.Vector3(-0.23, 0.015, 0),
+        new THREE.Vector3(-0.16, -0.015, 0), new THREE.Vector3(0, -0.025, 0),
+        new THREE.Vector3(0.16, -0.015, 0), new THREE.Vector3(0.23, 0.015, 0),
+        new THREE.Vector3(0.25, 0.10, 0),
+      ]);
+      pivot.add(new THREE.Mesh(new THREE.TubeGeometry(path, 32, 0.024, 10, false), yokeMat));
+      pivot.add(rod([-0.25, 0.10, 0], [-0.29, 0.18, 0.015], 0.027, yokeMat));
+      pivot.add(rod([0.25, 0.10, 0], [0.29, 0.18, 0.015], 0.027, yokeMat));
+      pivot.add(rod([-0.29, 0.18, 0.015], [-0.29, 0.27, 0.015], 0.032, std(0x17191b, 0.88, 0.02)));
+      pivot.add(rod([0.29, 0.18, 0.015], [0.29, 0.27, 0.015], 0.032, std(0x17191b, 0.88, 0.02)));
+      pivot.add(box(0.105, 0.075, 0.055, std(0x343a40, 0.5, 0.5), 0, -0.005, -0.006));
+      pivot.add(box(0.055, 0.035, 0.035, std(0xb7bdc3, 0.35, 0.7), 0, -0.005, 0.026));
+      pivot.position.set(x, -0.015, 0.025);
+      pivot.scale.setScalar(0.82);
+      assembly.add(pivot);
+      return assembly;
+    };
+    root.add(buildYoke(-0.25, 'yokePivot'));
+    root.add(buildYoke(0.25, 'yokePivotCopilot'));
     return root;
   },
   throttle_console: () => {
